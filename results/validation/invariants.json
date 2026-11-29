@@ -1,0 +1,86 @@
+{
+ "test": "invariants",
+ "passed": true,
+ "lr0_max_change": 0.0,
+ "lr0_val_accs": [
+  0.005198487712665407,
+  0.005198487712665407,
+  0.005198487712665407,
+  0.005198487712665407,
+  0.005198487712665407,
+  0.005198487712665407
+ ],
+ "identical_models_agg_diff": 0.0,
+ "m_table": [
+  {
+   "C": 0.001,
+   "CK": "0.1",
+   "naive_int": 0,
+   "naive_ceil": 1,
+   "mine": 1
+  },
+  {
+   "C": 0.01,
+   "CK": "1.0",
+   "naive_int": 1,
+   "naive_ceil": 1,
+   "mine": 1
+  },
+  {
+   "C": 0.025,
+   "CK": "2.5",
+   "naive_int": 2,
+   "naive_ceil": 3,
+   "mine": 2
+  },
+  {
+   "C": 0.04,
+   "CK": "4.0",
+   "naive_int": 4,
+   "naive_ceil": 4,
+   "mine": 4
+  },
+  {
+   "C": 0.07,
+   "CK": "7.000000000000001",
+   "naive_int": 7,
+   "naive_ceil": 8,
+   "mine": 7
+  },
+  {
+   "C": 0.1,
+   "CK": "10.0",
+   "naive_int": 10,
+   "naive_ceil": 10,
+   "mine": 10
+  },
+  {
+   "C": 0.29,
+   "CK": "28.999999999999996",
+   "naive_int": 28,
+   "naive_ceil": 29,
+   "mine": 29
+  },
+  {
+   "C": 0.57,
+   "CK": "56.99999999999999",
+   "naive_int": 56,
+   "naive_ceil": 57,
+   "mine": 57
+  },
+  {
+   "C": 1.0,
+   "CK": "100.0",
+   "naive_int": 100,
+   "naive_ceil": 100,
+   "mine": 100
+  }
+ ],
+ "sampler_counts_min": 159.0,
+ "sampler_counts_max": 237.0,
+ "sampler_expected": 200,
+ "sampler_chi2_p": 0.36893094195234233,
+ "duplicates_within_round": 0,
+ "prediction": "lr=0: no change, constant metrics; identical models -> same model; participation counts consistent with uniform (chi^2 p > 0.01)",
+ "summary": "lr=0 change 0.0; idempotence 0.0e+00; sampler chi2 p=0.37; int(0.29*100)=28 vs mine 29"
+}

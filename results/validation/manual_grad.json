@@ -1,0 +1,10 @@
+{
+ "test": "manual_grad",
+ "passed": true,
+ "prediction": "float64 ~1e-15, float32 ~1e-6",
+ "max_abs_diff": {
+  "torch.float64": 2.220446049250313e-16,
+  "torch.float32": 1.043081283569336e-07
+ },
+ "summary": "float64 2.22e-16, float32 1.04e-07"
+}

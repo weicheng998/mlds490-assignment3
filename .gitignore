@@ -1,0 +1,14 @@
+# raw data and large files are not committed
+data/
+checkpoints/
+*.pt
+*.npy
+*.npz
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+logs/
+mlds_assignment3.pdf
+results/runs/*/metrics.csv.tmp
+*.tmp

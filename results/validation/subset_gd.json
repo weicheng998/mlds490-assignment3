@@ -1,0 +1,19 @@
+{
+ "test": "subset_gd",
+ "passed": true,
+ "prediction": "~1e-15",
+ "selected": [
+  4,
+  27,
+  43,
+  48,
+  55,
+  56,
+  62,
+  67,
+  89,
+  95
+ ],
+ "max_abs_diff": 2.7755575615628914e-17,
+ "summary": "10 random clients, max diff 2.78e-17"
+}

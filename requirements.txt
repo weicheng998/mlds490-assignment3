@@ -1,0 +1,5 @@
+torch          # deepdish: 2.14.1+cu126 (conda env myenv)
+numpy
+scipy
+matplotlib
+ray[default]==2.40.0

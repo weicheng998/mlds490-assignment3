@@ -1,0 +1,8 @@
+{
+ "test": "order_sensitivity",
+ "passed": true,
+ "diff_unsorted_reverse": 1.862645149230957e-09,
+ "diff_sorted": 0.0,
+ "prediction": "reverse order without sorting differs by ~1e-8 (float32 rounding); after sorting: 0",
+ "summary": "reverse order 1.86e-09; sorted 0.0"
+}
