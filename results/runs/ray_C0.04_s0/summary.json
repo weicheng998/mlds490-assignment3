@@ -1,0 +1,24 @@
+{
+ "name": "ray_C0.04_s0",
+ "best_round": 945,
+ "best_val_acc": 0.8137996219281664,
+ "final": {
+  "round": 1000,
+  "train_loss": 0.3727174139852795,
+  "train_acc": 0.8894620776561393,
+  "val_loss": 0.7061792961365785,
+  "val_acc": 0.8115942028985508,
+  "weight_sum": 1.0,
+  "m": 4,
+  "local_loss_first": 0.2903757001421836,
+  "local_loss_last": 0.2903757001421836,
+  "t_round": 9.615195512771606,
+  "t_train": 9.609606742858887,
+  "clients": "0 12 40 70"
+ },
+ "tail20_val_acc": 0.8059546313799621,
+ "tail20_train_acc": 0.8837107190674963,
+ "seconds": 8957.253216028214,
+ "m": 4,
+ "diverged_round": null
+}

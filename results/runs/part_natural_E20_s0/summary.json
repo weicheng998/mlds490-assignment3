@@ -1,0 +1,24 @@
+{
+ "name": "part_natural_E20_s0",
+ "best_round": 578,
+ "best_val_acc": 0.8027725267800883,
+ "final": {
+  "round": 1000,
+  "train_loss": 0.23526574157585053,
+  "train_acc": 0.9301803575647791,
+  "val_loss": 1.3436130843375866,
+  "val_acc": 0.7982041587901701,
+  "weight_sum": 1.0,
+  "m": 10,
+  "local_loss_first": 0.16577494090341002,
+  "local_loss_last": 0.003008041993583988,
+  "t_round": 1.2292900085449219,
+  "t_train": 1.2011511325836182,
+  "clients": "10 15 43 49 58 66 67 79 90 97"
+ },
+ "tail20_val_acc": 0.7976134215500945,
+ "tail20_train_acc": 0.9285579270693866,
+ "seconds": 1333.0799386501312,
+ "m": 10,
+ "diverged_round": null
+}

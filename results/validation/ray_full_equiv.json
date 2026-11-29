@@ -1,0 +1,13 @@
+{
+ "test": "ray_full_equiv",
+ "passed": true,
+ "prediction": "0 difference in weights and in every logged metric",
+ "final_max_abs_diff": 0.0,
+ "best_max_abs_diff": 0.0,
+ "rounds_compared": 1001,
+ "rows_with_any_difference": 0,
+ "same_length": true,
+ "gpu_ray": "NVIDIA GeForce RTX 2080 Ti",
+ "gpu_seq": "NVIDIA GeForce RTX 2080 Ti",
+ "summary": "1001 logged rounds, 0 rows differ, final weight diff 0.0"
+}

@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Run experiment group(s) as parallel shards on one host.
-# usage: run_group.sh "<gpu ids>" <procs per gpu> <group> [group ...]
+# usage: run_group.sh <gpu ids, comma separated> <procs per gpu> <group> [group ...]
+#   e.g. run_group.sh 0,1,2,3 2 grid central
 #   env SHARD0 / NTOTAL let several hosts split one group (defaults: this host does all shards).
 # Every process sees ONE GPU (CUDA_VISIBLE_DEVICES). The MLP is tiny, so a few processes share a card.
 # Resumable: finished runs are skipped.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-GPUS=($1); P=$2; shift 2
+IFS=, read -ra GPUS <<< "$1"; P=$2; shift 2
 N=$(( ${#GPUS[@]} * P )); SHARD0=${SHARD0:-0}; NTOTAL=${NTOTAL:-$N}
 PY=${PY:-$HOME/.conda/envs/myenv/bin/python}
 export OMP_NUM_THREADS=1 CUBLAS_WORKSPACE_CONFIG=:4096:8

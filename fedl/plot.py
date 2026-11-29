@@ -187,7 +187,18 @@ def fig_grid():
             sm = [summ(f"grid_C{C}_E{E}_s{s}") for s in range(3)]
             sm = [x for x in sm if x]
             if sm:
-                T[f"C={C},E={E}"] = dict(val=ms([x["tail20_val_acc"] for x in sm]), train=ms([x["tail20_train_acc"] for x in sm]),
+                rr = [rows(f"grid_C{C}_E{E}_s{s}") for s in range(3)]
+                rr = [r for r in rr if r is not None]
+
+                def reach(r, thr):
+                    i = np.where(r["val_acc"] >= thr)[0]
+                    return float(r["round"][i[0]]) if len(i) else None
+                T[f"C={C},E={E}"] = dict(val_at_50=ms([float(r["val_acc"][50]) for r in rr]),
+                                         val_at_100=ms([float(r["val_acc"][100]) for r in rr]),
+                                         val_at_200=ms([float(r["val_acc"][200]) for r in rr]),
+                                         rounds_to_075=ms([reach(r, 0.75) for r in rr]),
+                                         rounds_to_080=ms([reach(r, 0.80) for r in rr]),
+                                         val=ms([x["tail20_val_acc"] for x in sm]), train=ms([x["tail20_train_acc"] for x in sm]),
                                          best_val=ms([x["best_val_acc"] for x in sm]),
                                          gap=ms([x["tail20_train_acc"] - x["tail20_val_acc"] for x in sm]),
                                          seconds=ms([x["seconds"] for x in sm]))
@@ -502,27 +513,40 @@ def fig_dp():
     if not T:
         return warn("dp")
     S["dp"] = T
+    TO = dp_table("dporacle", B_LIST)
+    S["dp_oracle"] = TO
+    TB = {k: (TO[k] if k in TO else T[k]) for k in T}   # lr chosen on clean val (oracle) where it differed
+    S["dp_best"] = TB
     bs = [float(b) for b in T]
     xs = [max(b, 0.003) for b in bs]   # b = 0 drawn at the left edge of the log axis
-    fig, ax = plt.subplots(figsize=(8, 4.2))
-    for key, col, mk, lab in [("final_train", BLUE, "o", "final training accuracy (perturbed train data)"),
-                              ("test_final", ORANGE, "s", "test accuracy (clean held-out test set)"),
-                              ("final_train_clean", BLUE, "^", "training accuracy on the clean train images"),
+    fig, axs = plt.subplots(1, 2, figsize=(12, 4.3), sharey=True)
+    ax = axs[0]
+    for TT, key, col, mk, ls, lab in [
+            (T, "final_train", BLUE, "o", "-", "final training accuracy (perturbed train data)"),
+            (T, "test_final", ORANGE, "s", "-", "test accuracy (clean held-out test set)"),
+            (TB, "test_final", ORANGE, "s", "--", "test accuracy, lr picked on CLEAN val (oracle)")]:
+        ks = [k for k in T if k in TT]
+        ax.errorbar([max(float(k), 0.003) for k in ks], [TT[k][key]["mean"] for k in ks], [TT[k][key]["std"] for k in ks],
+                    color=col, marker=mk, ls=ls, lw=2 if ls == "-" else 1.3, ms=5, capsize=3, label=lab, mfc="white" if ls == "--" else col)
+    ax.set_title("Required plot: lr tuned per b on the perturbed val split (3 seeds, ±1 sd)", fontsize=9)
+    ax2 = axs[1]
+    for key, col, mk, lab in [("final_train_clean", BLUE, "^", "accuracy on the CLEAN train images"),
+                              ("final_val", AQUA, "o", "aggregated val accuracy (perturbed val data)"),
+                              ("final_val_clean", AQUA, "D", "val accuracy on the clean val images"),
                               ("test_noisy_final", RED, "v", "test accuracy on a perturbed test copy")]:
-        m = [T[str(b) if str(b) in T else str(int(b))][key]["mean"] for b in [*T]] if False else [T[k][key]["mean"] for k in T]
-        e = [T[k][key]["std"] for k in T]
-        ls = "-" if key in ("final_train", "test_final") else ":"
-        ax.errorbar(xs, m, e, color=col, marker=mk, ls=ls, lw=2 if ls == "-" else 1.2, ms=5, capsize=3, label=lab)
+        ax2.errorbar(xs, [T[k][key]["mean"] for k in T], [T[k][key]["std"] for k in T], color=col, marker=mk, ls=":",
+                     lw=1.3, ms=5, capsize=3, label=lab)
+    ax2.set_title("Diagnostics of the same runs", fontsize=9)
     maj = js(f"{RESULTS}/baselines/majority.json")
-    if maj:
-        ax.axhline(maj["val_acc"], color=GRAY, ls="--", lw=1, label="majority class")
-    ax.set_xscale("log"); ax.set_xlabel("Laplace noise scale b  (b = 0 drawn at 0.003)"); ax.set_ylabel("accuracy")
-    ax.set_xticks(xs); ax.set_xticklabels(["0"] + [f"{b:g}" for b in bs[1:]], fontsize=8)
-    ax.minorticks_off()
-    sec = ax.secondary_xaxis("top", functions=(lambda b: 1 / np.maximum(b, 1e-9), lambda e: 1 / np.maximum(e, 1e-9)))
-    sec.set_xlabel("per-pixel ε = 1/b", fontsize=9)
-    ax.set_ylim(0, 1); ax.legend(fontsize=7.5, loc="lower left")
-    ax.set_title("Part 2: accuracy vs noise scale (C=0.1; lr tuned per b on the perturbed val split; 3 seeds, ±1 sd)", fontsize=9)
+    for a in axs:
+        if maj:
+            a.axhline(maj["val_acc"], color=GRAY, ls="--", lw=1, label="majority class")
+        a.set_xscale("log"); a.set_xlabel("Laplace noise scale b  (b = 0 drawn at 0.003)")
+        a.set_xticks(xs); a.set_xticklabels(["0"] + [f"{b:g}" for b in bs[1:]], fontsize=7); a.minorticks_off()
+        sec = a.secondary_xaxis("top", functions=(lambda b: 1 / np.maximum(b, 1e-9), lambda e: 1 / np.maximum(e, 1e-9)))
+        sec.set_xlabel("per-pixel ε = 1/b", fontsize=8)
+        a.set_ylim(0, 1.02); a.legend(fontsize=7, loc="lower left")
+    axs[0].set_ylabel("accuracy")
     save(fig, "p3_dp_acc_vs_b")
     # curves
     fig, ax = plt.subplots(1, 2, figsize=(11, 3.6), sharey=True)
@@ -633,7 +657,7 @@ def fig_privacy():
     for b, x, y in pts:
         ax[0].annotate(f"b={b}", (x, y), textcoords="offset points", xytext=(4, 4), fontsize=7)
     ax[0].set_xlabel("re-identification attack success (1000 queries)"); ax[0].set_ylabel("clean test accuracy")
-    ax[0].set_title("privacy-utility frontier (lower-left is private, top is useful)", fontsize=9)
+    ax[0].set_title("privacy-utility frontier (left = more private, top = more useful)", fontsize=9)
     ax[0].axvline(att["chance"], color=GRAY, ls=":", lw=1)
     ks = [r["k"] for r in att["by_k_at_b2"]]
     ax[1].plot(ks, [r["success"] for r in att["by_k_at_b2"]], color=RED, marker="o", label="average of k fresh copies, b = 2")
@@ -667,6 +691,22 @@ def fig_validation():
     for f in sorted(glob.glob(f"{RESULTS}/validation/*.json")):
         d = json.load(open(f))
         V[os.path.basename(f)[:-5]] = d
+    if "gd_equiv" in V:
+        V["gd_equiv"]["max_over_rounds"] = max(V["gd_equiv"]["max_abs_diff_per_round"])
+    if "invariants" in V:
+        V["invariants"]["m"] = {str(r["C"]): r for r in V["invariants"]["m_table"]}
+    if "overfit_one_client" in V:
+        c = V["overfit_one_client"]["curves"]
+        V["overfit_one_client"]["epoch300_lr01"] = [v[5]["train"] for k, v in c.items() if k.startswith("lr0.1")]
+        V["overfit_one_client"]["min_final"] = min(V["overfit_one_client"]["final_train"].values())
+        V["overfit_one_client"]["val_final_mean"] = float(np.mean([v[-1]["val"] for v in c.values()]))
+    if "reid_attack" in V:
+        V["reid_attack"]["b"] = {str(r["b"]): r["success"] for r in V["reid_attack"]["by_b"]}
+        V["reid_attack"]["k"] = {str(r["k"]): r["success"] for r in V["reid_attack"]["by_k_at_b2"]}
+    if "clip_bias" in V:
+        V["clip_bias"]["b"] = {str(r["b"]): r for r in V["clip_bias"]["rows"]}
+    if "laplace" in V:
+        V["laplace"]["b"] = {str(r["b"]): r for r in V["laplace"]["per_b"]}
     S["validation"] = V
 
 
@@ -695,6 +735,37 @@ def fig_perclient():
     save(fig, "p1_perclient")
 
 
+def extra_tables():
+    def grp(names):
+        sm = [summ(n) for n in names]
+        sm = [x for x in sm if x]
+        if not sm:
+            return None
+        return dict(tail_val=ms([x["tail20_val_acc"] for x in sm]), tail_train=ms([x["tail20_train_acc"] for x in sm]),
+                    best_val=ms([x["best_val_acc"] for x in sm]), seconds=ms([x["seconds"] for x in sm]))
+    S["batch"] = {str(B): grp([f"batch_B{B}_s{s}" for s in (0, 1)]) for B in [8, 16, 64, 0]}
+    S["batch"]["32"] = grp([f"final_s{s}" for s in (0, 1)])
+    S["lr_e1"] = {str(lr): grp([f"lre1_lr{lr}_s{s}" for s in (0, 1)]) for lr in [0.1, 1.0]}
+    S["lr_e1"]["0.3"] = grp([f"final_s{s}" for s in (0, 1)])
+    fx = {}
+    for b in B_LIST[1:]:
+        x = summ(f"dpfix_b{b}_s0")
+        t = test(f"dpfix_b{b}_s0")
+        if x:
+            fx[str(b)] = dict(tail_val=x["tail20_val_acc"], tail_val_clean=x.get("tail20_val_acc_clean"),
+                              test_final=t["final"]["acc"] if t else None, diverged=x.get("diverged_round"))
+    S["dp_fixedlr"] = fx
+    import torch
+    d = []
+    for sd in range(3):
+        a, b = f"checkpoints/final_s{sd}/final.pt", f"checkpoints/dp_b0_s{sd}/final.pt"
+        a, b = os.path.join(os.path.dirname(RESULTS), a), os.path.join(os.path.dirname(RESULTS), b)
+        if os.path.exists(a) and os.path.exists(b):
+            d.append(float((torch.load(a) - torch.load(b)).abs().max()))
+    if d:
+        S["b0_vs_final"] = dict(max_weight_diff=max(d), n_seeds=len(d))
+
+
 def eps_table():
     S["eps"] = [dict(b=b, eps_pixel=1 / b, eps_image=784 / b) for b in B_LIST if b > 0]
 
@@ -703,7 +774,7 @@ def main():
     S["data"] = js(f"{RESULTS}/data/stats.json")
     S["choices"] = js(f"{RESULTS}/choices.json")
     for f in [fig_lr, fig_main, fig_grid, fig_baselines, fig_partition, fig_controls, fig_trace, fig_ray, fig_dp,
-              fig_images, fig_privacy, fig_validation, fig_perclient, eps_table]:
+              fig_images, fig_privacy, fig_validation, fig_perclient, extra_tables, eps_table]:
         try:
             f()
         except Exception as e:   # keep going on partial results, but say so loudly

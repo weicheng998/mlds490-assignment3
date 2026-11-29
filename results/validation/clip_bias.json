@@ -1,0 +1,92 @@
+{
+ "test": "clip_bias",
+ "passed": true,
+ "rows": [
+  {
+   "b": 0.05,
+   "bg_mean_clipped": 0.9750218987464905,
+   "bg_expected": 0.9750000000515289,
+   "ink_mean_clipped": 0.025029290467500687,
+   "ink_expected": 0.02499999994847116,
+   "bg_mean_unclipped": 0.9999947547912598,
+   "ink_mean_unclipped": 0.00013908323307987303,
+   "contrast_clipped": 0.9499925971031189,
+   "contrast_clean": 1.0,
+   "std_bg_clipped": 0.043232787400484085,
+   "std_bg_unclipped": 0.07064348459243774,
+   "frac_pixels_clipped": 0.47080571051284126
+  },
+  {
+   "b": 0.1,
+   "bg_mean_clipped": 0.9500460028648376,
+   "bg_expected": 0.9500022699964881,
+   "ink_mean_clipped": 0.05005621910095215,
+   "ink_expected": 0.049997730003511875,
+   "bg_mean_unclipped": 0.9999895691871643,
+   "ink_mean_unclipped": 0.00027816646615974605,
+   "contrast_clipped": 0.8999897837638855,
+   "contrast_clean": 1.0,
+   "std_bg_clipped": 0.08644133806228638,
+   "std_bg_unclipped": 0.1412869691848755,
+   "frac_pixels_clipped": 0.47612791579563346
+  },
+  {
+   "b": 0.3,
+   "bg_mean_clipped": 0.8554317355155945,
+   "bg_expected": 0.8553510990020878,
+   "ink_mean_clipped": 0.14503198862075806,
+   "ink_expected": 0.14464890099791214,
+   "bg_mean_unclipped": 0.9999687671661377,
+   "ink_mean_unclipped": 0.0008344997186213732,
+   "contrast_clipped": 0.7103997468948364,
+   "contrast_clean": 1.0,
+   "std_bg_clipped": 0.23471134901046753,
+   "std_bg_unclipped": 0.42386093735694885,
+   "frac_pixels_clipped": 0.5050512706497426
+  },
+  {
+   "b": 0.5,
+   "bg_mean_clipped": 0.7838937640190125,
+   "bg_expected": 0.7838338208091532,
+   "ink_mean_clipped": 0.2165781706571579,
+   "ink_expected": 0.21616617919084682,
+   "bg_mean_unclipped": 0.9999479651451111,
+   "ink_mean_unclipped": 0.0013908327091485262,
+   "contrast_clipped": 0.5673155784606934,
+   "contrast_clean": 1.0,
+   "std_bg_clipped": 0.3189406096935272,
+   "std_bg_unclipped": 0.7064348459243774,
+   "frac_pixels_clipped": 0.5602639471181795
+  },
+  {
+   "b": 1.0,
+   "bg_mean_clipped": 0.6839479804039001,
+   "bg_expected": 0.6839397205857212,
+   "ink_mean_clipped": 0.31645938754081726,
+   "ink_expected": 0.31606027941427883,
+   "bg_mean_unclipped": 0.9998959302902222,
+   "ink_mean_unclipped": 0.0027816654182970524,
+   "contrast_clipped": 0.3674885928630829,
+   "contrast_clean": 1.0,
+   "std_bg_clipped": 0.4054432213306427,
+   "std_bg_unclipped": 1.4128696918487549,
+   "frac_pixels_clipped": 0.6812478103861805
+  },
+  {
+   "b": 2.0,
+   "bg_mean_clipped": 0.6066015362739563,
+   "bg_expected": 0.6065306597126334,
+   "ink_mean_clipped": 0.39445316791534424,
+   "ink_expected": 0.3934693402873666,
+   "bg_mean_unclipped": 0.9997919201850891,
+   "ink_mean_unclipped": 0.005563330836594105,
+   "contrast_clipped": 0.21214836835861206,
+   "contrast_clean": 1.0,
+   "std_bg_clipped": 0.45391690731048584,
+   "std_bg_unclipped": 2.8257393836975098,
+   "frac_pixels_clipped": 0.8026520313841439
+  }
+ ],
+ "prediction": "clipped background mean = 1 - b/2 (+ tiny term), ink = b/2; unclipped means unchanged",
+ "summary": "b=0.05: bg 0.9750 (exp 0.9750), ink 0.0250 (exp 0.0250); b=0.1: bg 0.9500 (exp 0.9500), ink 0.0501 (exp 0.0500); b=0.3: bg 0.8554 (exp 0.8554), ink 0.1450 (exp 0.1446); b=0.5: bg 0.7839 (exp 0.7838), ink 0.2166 (exp 0.2162); b=1.0: bg 0.6839 (exp 0.6839), ink 0.3165 (exp 0.3161); b=2.0: bg 0.6066 (exp 0.6065), ink 0.3945 (exp 0.3935)"
+}

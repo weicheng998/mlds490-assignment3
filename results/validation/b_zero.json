@@ -2,7 +2,7 @@
  "test": "b_zero",
  "passed": true,
  "max_abs_diff_b0": 0.0,
- "max_abs_diff_b1em4": 0.00942772626876831,
+ "max_abs_diff_b1em4": 0.00942540168762207,
  "val_acc": {
   "None": 0.617989918084436,
   "0.0": 0.617989918084436,

@@ -7,6 +7,7 @@ results/validation/<test>.json and prints a one-line verdict.
   (--allow-cpu for a local smoke run; ray_equiv needs Ray and, on deepdish, the GPU)
 """
 import argparse
+import json
 import math
 import time
 
@@ -342,7 +343,7 @@ def overfit_one_client(device):
     final = {k: v[-1]["train"] for k, v in curves.items()}
     ok = max(final.values()) > 0.99
     return report("overfit_one_client", ok, curves=curves, final_train=final, n_train=fed.n[:3].tolist(),
-                  prediction="train acc -> ~1.0 (101k parameters vs ~265 images); own val much lower",
+                  prediction="train acc -> ~1.0 (108k parameters vs ~265 images); own val much lower",
                   summary="final train acc " + ", ".join(f"{k}: {v:.3f}" for k, v in final.items()))
 
 
@@ -367,7 +368,7 @@ def reid_attack(device):
             hits += (dmat.argmin(1).cpu().numpy() == q[i:i + 100]).sum()
         return hits / len(q)
 
-    bs = [0, 0.1, 0.3, 0.5, 1.0, 1.5, 2.0, 3.0, 5.0]
+    bs = [0, 0.01, 0.03, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0]
     by_b = [dict(b=b, success=float(success(b)), eps_pixel=(1 / b if b else None), eps_image=(784 / b if b else None))
             for b in bs]
     ks = [1, 2, 5, 10, 25, 50]
@@ -379,6 +380,31 @@ def reid_attack(device):
                              "shrinks the noise std by sqrt(k) and the attack gets better",
                   summary="; ".join(f"b={r['b']}: {r['success']:.3f}" for r in by_b) + " | b=2, k copies: " +
                           ", ".join(f"k={r['k']}: {r['success']:.3f}" for r in by_k))
+
+
+@test
+def ray_full_equiv(device):
+    """Needs runs ray_C0.04_s0 and seq_C0.04_s0 (same host, same GPU model): final/best weights and every
+    logged metric of the 1000-round Ray run equal those of the sequential run with the same seed."""
+    import csv
+    import os
+    out = {}
+    for which in ("final", "best"):
+        a = os.path.join(ROOT, "checkpoints", "ray_C0.04_s0", f"{which}.pt")
+        b = os.path.join(ROOT, "checkpoints", "seq_C0.04_s0", f"{which}.pt")
+        if not (os.path.exists(a) and os.path.exists(b)):
+            return report("ray_full_equiv", False, summary="missing checkpoints")
+        out[f"{which}_max_abs_diff"] = float((torch.load(a) - torch.load(b)).abs().max())
+    ra = list(csv.DictReader(open(f"{RESULTS}/runs/ray_C0.04_s0/metrics.csv")))
+    rb = list(csv.DictReader(open(f"{RESULTS}/runs/seq_C0.04_s0/metrics.csv")))
+    keys = ["train_loss", "train_acc", "val_loss", "val_acc", "clients"]
+    mism = sum(any(x[k] != y[k] for k in keys) for x, y in zip(ra, rb))
+    out.update(rounds_compared=len(ra), rows_with_any_difference=mism, same_length=len(ra) == len(rb),
+               gpu_ray=json.load(open(f"{RESULTS}/runs/ray_C0.04_s0/config.json"))["gpu"],
+               gpu_seq=json.load(open(f"{RESULTS}/runs/seq_C0.04_s0/config.json"))["gpu"])
+    ok = out["final_max_abs_diff"] == 0 and mism == 0 and out["same_length"]
+    return report("ray_full_equiv", ok, prediction="0 difference in weights and in every logged metric", **out,
+                  summary=f"{len(ra)} logged rounds, {mism} rows differ, final weight diff {out['final_max_abs_diff']}")
 
 
 @test

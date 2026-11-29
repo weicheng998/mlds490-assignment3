@@ -1,0 +1,24 @@
+{
+ "name": "ctl_nodedup_s0",
+ "best_round": 979,
+ "best_val_acc": 0.8139937106918239,
+ "final": {
+  "round": 1000,
+  "train_loss": 0.3760972474474769,
+  "train_acc": 0.886039662281563,
+  "val_loss": 0.726909978134827,
+  "val_acc": 0.8042452830188679,
+  "weight_sum": 1.0,
+  "m": 10,
+  "local_loss_first": 0.33128913346843236,
+  "local_loss_last": 0.33128913346843236,
+  "t_round": 0.09729623794555664,
+  "t_train": 0.08978986740112305,
+  "clients": "10 15 43 49 58 66 67 79 90 97"
+ },
+ "tail20_val_acc": 0.8089701257861635,
+ "tail20_train_acc": 0.8930198311407814,
+ "seconds": 75.42307734489441,
+ "m": 10,
+ "diverged_round": null
+}

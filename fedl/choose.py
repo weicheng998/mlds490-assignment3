@@ -39,7 +39,7 @@ def score_by(runs, keyf, metric="tail20_val_acc"):
 def main():
     path = os.path.join(RESULTS, "choices.json")
     ch = json.load(open(path)) if os.path.exists(path) else {}
-    lr_runs = load("lr*_s*")
+    lr_runs = load("lr[0-9]*_s*")   # not "lr*": that also matched the lre1_* check runs (bug I had)
     if lr_runs:
         sc = score_by(lr_runs, lambda c: c["lr"])
         ch["lr_scores"] = {str(k): v for k, v in sorted(sc.items())}
@@ -58,6 +58,14 @@ def main():
         for b in sorted({k[0] for k in sc}):
             cand = {k[1]: sc[k][0] for k in sc if k[0] == b}
             ch["dp_lr"][str(b)] = max(cand, key=cand.get)
+        # DIAGNOSTIC ONLY (not used for any run): which lr the CLEAN val split would have chosen.
+        # A client under the privacy model only has its perturbed val data, so this is an oracle.
+        scc = score_by(dpl, lambda c: (c["b"], c["lr"]), metric="tail20_val_acc_clean")
+        ch["dp_lr_scores_cleanval"] = {f"b={k[0]},lr={k[1]}": v for k, v in sorted(scc.items())}
+        ch["dp_lr_cleanval_oracle"] = {}
+        for b in sorted({k[0] for k in scc}):
+            cand = {k[1]: scc[k][0] for k in scc if k[0] == b}
+            ch["dp_lr_cleanval_oracle"][str(b)] = max(cand, key=cand.get)
     save_json(ch, path)
     print(json.dumps({k: v for k, v in ch.items() if not k.endswith("scores")}, indent=1))
 

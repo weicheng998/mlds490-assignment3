@@ -1,0 +1,21 @@
+{
+ "test": "dup_leak",
+ "passed": false,
+ "prediction": "straddling val images ~100% correct vs ~75% for the rest; total val inflation small (~0.1 pp) because only ~26 of 6.3k images",
+ "n_straddling": 25,
+ "n_val": 6360,
+ "expected_straddling": 25.92,
+ "seed0": {
+  "acc_straddling": 0.8,
+  "acc_other": 0.8042620363062352,
+  "acc_all": 0.8042452830188679,
+  "inflation_pp": -0.0016753287367277103
+ },
+ "seed1": {
+  "acc_straddling": 0.8,
+  "acc_other": 0.8086819258089977,
+  "acc_all": 0.8086477987421383,
+  "inflation_pp": -0.00341270668593463
+ },
+ "summary": "25 straddling val images; seed0 acc straddling 0.800 vs other 0.804"
+}

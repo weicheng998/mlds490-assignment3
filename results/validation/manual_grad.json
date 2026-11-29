@@ -4,7 +4,7 @@
  "prediction": "float64 ~1e-15, float32 ~1e-6",
  "max_abs_diff": {
   "torch.float64": 2.220446049250313e-16,
-  "torch.float32": 1.043081283569336e-07
+  "torch.float32": 8.940696716308594e-08
  },
- "summary": "float64 2.22e-16, float32 1.04e-07"
+ "summary": "float64 2.22e-16, float32 8.94e-08"
 }

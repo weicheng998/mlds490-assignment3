@@ -1,0 +1,24 @@
+{
+ "name": "part_pathological_E5_s0",
+ "best_round": 1000,
+ "best_val_acc": 0.7567737870195337,
+ "final": {
+  "round": 1000,
+  "train_loss": 0.6626532834712432,
+  "train_acc": 0.7974324643616603,
+  "val_loss": 0.9130286329109563,
+  "val_acc": 0.7567737870195337,
+  "weight_sum": 1.0,
+  "m": 10,
+  "local_loss_first": 0.0999067341067025,
+  "local_loss_last": 0.014053898346416313,
+  "t_round": 0.4116485118865967,
+  "t_train": 0.4036431312561035,
+  "clients": "10 15 43 49 58 66 67 79 90 97"
+ },
+ "tail20_val_acc": 0.7376969124133586,
+ "tail20_train_acc": 0.7766559029692055,
+ "seconds": 300.302827835083,
+ "m": 10,
+ "diverged_round": null
+}

@@ -1,0 +1,24 @@
+{
+ "name": "ctl_uniformw_s1",
+ "best_round": 989,
+ "best_val_acc": 0.8182104599873976,
+ "final": {
+  "round": 1000,
+  "train_loss": 0.361261277515381,
+  "train_acc": 0.8919429786563755,
+  "val_loss": 0.7003586882679584,
+  "val_acc": 0.8093887838689351,
+  "weight_sum": 1.0,
+  "m": 10,
+  "local_loss_first": 0.36648476144750586,
+  "local_loss_last": 0.36648476144750586,
+  "t_round": 0.0970611572265625,
+  "t_train": 0.08959269523620605,
+  "clients": "3 5 12 23 35 36 41 51 67 99"
+ },
+ "tail20_val_acc": 0.8134530560806553,
+ "tail20_train_acc": 0.8953709537686066,
+ "seconds": 83.89875793457031,
+ "m": 10,
+ "diverged_round": null
+}

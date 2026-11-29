@@ -1,0 +1,92 @@
+{
+ "test": "ray_equiv",
+ "passed": true,
+ "max_abs_weight_diff": 0.0,
+ "max_val_acc_diff": 0.0,
+ "alive_before": [
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "alive_during": [
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4
+ ],
+ "distinct_pids_per_round": [
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4,
+  4
+ ],
+ "any_pid_reused_across_rounds": false,
+ "seconds_ray": 131.3595049381256,
+ "seconds_seq": 1.6801390647888184,
+ "gpus": [
+  [
+   [
+    "2"
+   ],
+   [
+    "2"
+   ],
+   [
+    "2"
+   ],
+   [
+    "2"
+   ]
+  ],
+  [
+   [
+    "2"
+   ],
+   [
+    "2"
+   ],
+   [
+    "2"
+   ],
+   [
+    "2"
+   ]
+  ]
+ ],
+ "prediction": "weights bit-identical (diff 0); exactly 4 ClientActors alive during a round, 0 before the next round starts",
+ "summary": "weight diff 0.0; alive during {4}, before {0}; Ray 131s vs seq 2s for 15 rounds"
+}

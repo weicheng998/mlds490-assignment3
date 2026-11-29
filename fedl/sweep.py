@@ -19,7 +19,8 @@ _CH = os.path.join(RESULTS, "choices.json")
 _ch = json.load(open(_CH)) if os.path.exists(_CH) else {}
 CHOSEN = dict(C=_ch.get("C", 0.1), E=_ch.get("E", 5), B=32, lr=_ch.get("lr", 0.1))
 DP_LR = {float(k): v for k, v in _ch.get("dp_lr", {}).items()}
-DP_LR_GRID = [0.03, 0.1, 0.3, 1.0, 2.0]
+DP_LR_ORACLE = {float(k): v for k, v in _ch.get("dp_lr_cleanval_oracle", {}).items()}
+DP_LR_GRID = [0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 2.0]   # 0.003, 0.01 added after 0.03 won at the grid edge
 B_LIST = [0, 0.01, 0.03, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0]
 
 
@@ -29,6 +30,10 @@ def group(name):
     if name == "lr":
         for lr, s in itertools.product([0.01, 0.03, 0.1, 0.3, 1.0, 2.0, 3.0], [0, 1]):
             out.append(dict(name=f"lr{lr}_s{s}", C=0.1, E=5, B=32, lr=lr, rounds=R, seed=s))
+    elif name == "lr_e1":     # check: was the lr (tuned at E=5) also right for the chosen E?
+        for lr, s in itertools.product([0.1, 1.0], [0, 1]):
+            out.append(dict(name=f"lre1_lr{lr}_s{s}", C=c["C"], E=c["E"], B=c["B"], lr=lr, rounds=R, seed=s,
+                            trace_rounds=0))
     elif name == "grid":
         for C, E, s in itertools.product([0.02, 0.05, 0.1], [1, 5, 10, 20], [0, 1, 2]):
             out.append(dict(name=f"grid_C{C}_E{E}_s{s}", C=C, E=E, B=c["B"], lr=c["lr"], rounds=R, seed=s))
@@ -46,6 +51,11 @@ def group(name):
         for b, s in itertools.product(B_LIST, [0, 1, 2]):
             lr = c["lr"] if b == 0 else DP_LR[b]
             out.append(dict(name=f"dp_b{b}_s{s}", C=c["C"], E=c["E"], B=c["B"], lr=lr, rounds=R, seed=s, b=b))
+    elif name == "dp_oracle":  # diagnostic: lr chosen on the CLEAN val split (not available to private clients),
+        for b, s in itertools.product(B_LIST[1:], [0, 1, 2]):   # only where it differs from DP_LR
+            if b in DP_LR_ORACLE and DP_LR_ORACLE[b] != DP_LR[b]:
+                out.append(dict(name=f"dporacle_b{b}_s{s}", C=c["C"], E=c["E"], B=c["B"], lr=DP_LR_ORACLE[b], rounds=R,
+                                seed=s, b=b, trace_rounds=0))
     elif name == "dp_fixedlr":   # same lr for every b (shows why per-b tuning matters)
         for b in B_LIST[1:]:
             out.append(dict(name=f"dpfix_b{b}_s0", **c, rounds=R, seed=0, b=b, trace_rounds=0))

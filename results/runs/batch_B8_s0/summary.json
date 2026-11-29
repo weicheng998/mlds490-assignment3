@@ -1,0 +1,24 @@
+{
+ "name": "batch_B8_s0",
+ "best_round": 976,
+ "best_val_acc": 0.8229363579080026,
+ "final": {
+  "round": 1000,
+  "train_loss": 0.1555751482971148,
+  "train_acc": 0.9491218398046782,
+  "val_loss": 0.8963282296097196,
+  "val_acc": 0.8174228103339635,
+  "weight_sum": 1.0,
+  "m": 10,
+  "local_loss_first": 0.1312711197258815,
+  "local_loss_last": 0.1312711197258815,
+  "t_round": 0.3220832347869873,
+  "t_train": 0.3142058849334717,
+  "clients": "10 15 43 49 58 66 67 79 90 97"
+ },
+ "tail20_val_acc": 0.8163201008191556,
+ "tail20_train_acc": 0.9470327636449556,
+ "seconds": 201.731369972229,
+ "m": 10,
+ "diverged_round": null
+}

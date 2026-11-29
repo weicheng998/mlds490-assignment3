@@ -1,0 +1,24 @@
+{
+ "name": "seq_C0.04_s1",
+ "best_round": 988,
+ "best_val_acc": 0.8199432892249527,
+ "final": {
+  "round": 1000,
+  "train_loss": 0.38210277282469685,
+  "train_acc": 0.8850909663700086,
+  "val_loss": 0.7084724796441793,
+  "val_acc": 0.8087586641461878,
+  "weight_sum": 1.0,
+  "m": 4,
+  "local_loss_first": 0.2884817124563379,
+  "local_loss_last": 0.2884817124563379,
+  "t_round": 0.03154134750366211,
+  "t_train": 0.023621320724487305,
+  "clients": "24 34 56 89"
+ },
+ "tail20_val_acc": 0.8140201638311279,
+ "tail20_train_acc": 0.8868354729463652,
+ "seconds": 39.417980670928955,
+ "m": 4,
+ "diverged_round": null
+}

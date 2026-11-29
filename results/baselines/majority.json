@@ -1,0 +1,6 @@
+{
+ "majority_class": 24,
+ "train_acc": 0.05839962195794282,
+ "val_acc": 0.055765595463137994,
+ "local_majority_val_acc": 0.06568998109640832
+}

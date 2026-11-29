@@ -51,3 +51,14 @@
 12. First-10-round trace: weights, local vs global loss, update norms, cosine similarity of client updates.
 13. Formal ε per pixel (1/b) vs per image (784/b); empirical re-identification attack vs b; averaging attack for fresh-noise-per-epoch.
 | D13 | Weighted average accumulated in float64, then cast to float32 | first version (float32 sums) moved the weights by 4.5e-8 even with lr = 0 (test `invariants` failed); float64 accumulation makes it exact |
+| D14 | Hand-written backprop for local SGD (autograd kept as reference, `manual_grad` test) | deepdish CPUs: 1.4 ms/step with autograd vs 0.5 ms; equal to 2e-16 in float64 |
+| D15 | Ray runs use a local-disk copy of the conda env (`/tmp/kgh4513/myenv`) | importing torch from NFS took ~13 s per new actor process |
+| D16 | Chosen: lr 0.3 (lr sweep at E=5), then C = 0.1, E = 1 (grid, tail-20 val acc) | best by the pre-set criterion; check afterwards: lr 1.0 at E=1 is +0.5 pp on val, equal on test — kept 0.3 |
+| D17 | DP: lr tuned per b on the perturbed val split (grid extended to 0.003/0.01 when 0.03 won at the edge) | private clients only have perturbed data; clean-val "oracle" lr logged as diagnostic and run where it differs |
+| D18 | DP: chosen b = 0.1 | largest b within ~3 pp of b = 0 on CLEAN val (0.792 vs 0.814); report says honestly that its privacy is weak |
+| D19 | Fixed a selection bug: `load("lr*_s*")` also matched `lre1_*` runs | found when `choose.py` suddenly switched lr to 1.0; pattern now `lr[0-9]*_s*` |
+
+## 5. What changed from the plan
+- C x E grid ran at lr 0.3 (lr sweep winner) and selected E = 1 (not E = 5 as I had guessed).
+- Added groups: `lr_e1` (lr check at E = 1), `dp_fixedlr`, `dp_oracle`, extended `dp_lr` grid.
+- `dup_leak` prediction (~100% on leaked images) was wrong: 0.800 vs 0.804. Reported as such.

@@ -1,0 +1,24 @@
+{
+ "name": "ctl_shuffle_s0",
+ "best_round": 210,
+ "best_val_acc": 0.05954631379962193,
+ "final": {
+  "round": 1000,
+  "train_loss": 3.3798139754961802,
+  "train_acc": 0.1383397652988895,
+  "val_loss": 3.9585124005592314,
+  "val_acc": 0.03749212350346566,
+  "weight_sum": 1.0,
+  "m": 10,
+  "local_loss_first": 3.358973666554408,
+  "local_loss_last": 3.358973666554408,
+  "t_round": 0.08393335342407227,
+  "t_train": 0.07718038558959961,
+  "clients": "10 15 43 49 58 66 67 79 90 97"
+ },
+ "tail20_val_acc": 0.041320100819155645,
+ "tail20_train_acc": 0.13454162400567063,
+ "seconds": 82.75554466247559,
+ "m": 10,
+ "diverged_round": null
+}

@@ -1,0 +1,24 @@
+{
+ "name": "grid_C0.05_E1_s1",
+ "best_round": 903,
+ "best_val_acc": 0.8194706994328923,
+ "final": {
+  "round": 1000,
+  "train_loss": 0.365096918511524,
+  "train_acc": 0.8914310467039458,
+  "val_loss": 0.6930326234640832,
+  "val_acc": 0.8178954001260239,
+  "weight_sum": 1.0,
+  "m": 5,
+  "local_loss_first": 0.38825141757026266,
+  "local_loss_last": 0.38825141757026266,
+  "t_round": 0.04937863349914551,
+  "t_train": 0.04246950149536133,
+  "clients": "3 29 75 79 80"
+ },
+ "tail20_val_acc": 0.8117911153119092,
+ "tail20_train_acc": 0.8878435850988422,
+ "seconds": 40.8403000831604,
+ "m": 5,
+ "diverged_round": null
+}

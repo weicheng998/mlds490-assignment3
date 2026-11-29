@@ -1,0 +1,24 @@
+{
+ "name": "part_pathological_E20_s1",
+ "best_round": 872,
+ "best_val_acc": 0.7563011972274732,
+ "final": {
+  "round": 1000,
+  "train_loss": 0.6863968942243677,
+  "train_acc": 0.7825864377411987,
+  "val_loss": 1.007664815689981,
+  "val_acc": 0.7356647763074984,
+  "weight_sum": 1.0,
+  "m": 10,
+  "local_loss_first": 0.10125992054075708,
+  "local_loss_last": 0.0005034606742459958,
+  "t_round": 0.9068961143493652,
+  "t_train": 0.9016165733337402,
+  "clients": "3 5 12 23 35 36 41 51 67 99"
+ },
+ "tail20_val_acc": 0.73408947700063,
+ "tail20_train_acc": 0.7799834606599984,
+ "seconds": 930.461451292038,
+ "m": 10,
+ "diverged_round": null
+}

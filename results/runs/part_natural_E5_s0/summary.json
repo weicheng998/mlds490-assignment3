@@ -1,0 +1,24 @@
+{
+ "name": "part_natural_E5_s0",
+ "best_round": 837,
+ "best_val_acc": 0.8111216131064902,
+ "final": {
+  "round": 1000,
+  "train_loss": 0.22895860698285644,
+  "train_acc": 0.9249035205166575,
+  "val_loss": 1.001740213453056,
+  "val_acc": 0.8068683049779458,
+  "weight_sum": 1.0,
+  "m": 10,
+  "local_loss_first": 0.1668696604959891,
+  "local_loss_last": 0.021469939523446092,
+  "t_round": 0.24576115608215332,
+  "t_train": 0.2405405044555664,
+  "clients": "10 15 43 49 58 66 67 79 90 97"
+ },
+ "tail20_val_acc": 0.8064035916824196,
+ "tail20_train_acc": 0.924236040009451,
+ "seconds": 281.37751936912537,
+ "m": 10,
+ "diverged_round": null
+}
