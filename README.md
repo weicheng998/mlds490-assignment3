@@ -14,7 +14,7 @@ the same FedAvg with Ray Core actors (Part 1.2), and the Laplace input-perturbat
 | Part 1.1 FedAvg, C = 0.1, E = 1, B = 32, lr 0.3, 1000 rounds | 0.8183 ± 0.0054 (5 seeds) |
 | Part 1.2 Ray actors, 4 clients per round | 0.8183 (seed 0; bit-identical to the sequential run) |
 | Part 2 Laplace noise, b = 0.1 (chosen) | 0.7975 ± 0.0034 (3 seeds); b = 0: 0.815, b = 0.3: 0.563, b = 1: 0.376 |
-| centralized SGD, untuned lr (test) | 0.8143 ± 0.0035 (3 seeds) |
+| centralized SGD, tuned lr 0.1 (test) | 0.8182 ± 0.0017 (3 seeds) |
 | for reference, **validation** accuracy: local-only / majority class | 0.662 / 0.056 |
  Requirements checklist: `REQUIREMENTS.md`.
 Design decisions and the experiment plan: `PLAN.md`.
@@ -74,6 +74,7 @@ bash scripts/run_group.sh 3 1 ray_twin                     #    sequential twin:
 PY=/tmp/kgh4513/myenv/bin/python bash scripts/run_group.sh 2 1 ray                  #    Part 1.2 (Ray actors)
 python -m fedl.choose                                      #    -> lr per noise scale b (+ clean-val oracle, diagnostic)
 bash scripts/run_group.sh 0,1,2,3 2 dp dp_clip dp_fresh dp_oracle                   # 5. Part 2
+bash scripts/run_group.sh 0,1,2,3 2 late_lr && python -m fedl.choose && bash scripts/run_group.sh 0,1,2,3 2 late_final   #    late lr tuning
 bash scripts/final_checks.sh 0                             # 6. test accuracy of every run + validation suite
 bash scripts/ray_checks.sh 2                               #    Ray tests (on the Ray host, after the Ray run)
 bash scripts/sync_down.sh                                  # 7. (laptop) pull results
@@ -101,6 +102,7 @@ Single run: `python -m fedl.train --name test1 --C 0.1 --E 5 --B 32 --lr 0.3 --r
 | `dp` | b ∈ {0, 0.01, …, 2}, lr tuned per b, 3 seeds | 36 |
 | `dp_fixedlr` | same lr for every b (seed 0) | 11 |
 | `dp_clip` | clip X′ to [0, 1], 3 seeds | 18 |
+| `late_lr` / `late_final` | lr tuning of the centralized baseline, of the clipped DP runs and of b = 0; then 3 seeds (protocol and predictions: `PLAN.md` section 6) | 64 + 39 |
 | `dp_fresh` | fresh noise every local epoch instead of once, 2 seeds | 6 |
 
 ## Validation tests (`python -m fedl.validate --tests <name>`)

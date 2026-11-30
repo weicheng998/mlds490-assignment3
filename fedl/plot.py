@@ -740,6 +740,41 @@ def fig_perclient():
     save(fig, "p1_perclient")
 
 
+def fig_late():
+    """Late lr tuning (PLAN.md section 6): centralized, clipped DP with its own lr, tuned b = 0 reference."""
+    ch = js(f"{RESULTS}/choices.json")
+    if "central_lr" not in ch or not test("b0tuned_s0"):
+        return warn("late tuning")
+    L = {}
+    lrs = [0.01, 0.03, 0.1, 0.3, 1.0]
+    C = {}
+    for lr in lrs:
+        n = [f"ctune_lr{lr}_s{s}" for s in range(3)]
+        C[str(lr)] = dict(best_val=ms([summ(x)["best_val_acc"] for x in n]), best_epoch=ms([summ(x)["best_round"] for x in n]),
+                          test_best=ms([test(x)["best"]["acc"] for x in n]))
+    L["central"], L["central_lr"] = C, ch["central_lr"]
+    L["central_chosen"] = C[str(ch["central_lr"])]
+    n = [f"b0tuned_s{s}" for s in range(3)]
+    L["b0"] = dict(lr=ch["b0_lr"], test_final=ms([test(x)["final"]["acc"] for x in n]), test_best=ms([test(x)["best"]["acc"] for x in n]),
+                   tail_val=ms([summ(x)["tail20_val_acc"] for x in n]), final_val=ms([summ(x)["final"]["val_acc"] for x in n]))
+    bs = [0.05, 0.1, 0.3, 0.5, 1.0, 2.0]
+    L["clip"], L["clip_oracle"] = dp_table("cliptuned", bs), dp_table("cliporacle", bs)
+    S["late"] = L
+    T, TC, TB = S["dp"], S["dp_clip"], S["dp_best"]
+    fig, ax = plt.subplots(1, 3, figsize=(13, 3.6), sharey=True)
+    for a, key, title, sets in [
+            (ax[0], "test_final", "CLEAN test, lr picked on perturbed val", [(T, BLUE, "-", "no clipping"), (L["clip"], ORANGE, "-", "clip, own lr"), (TC, ORANGE, ":", "clip, lr of the unclipped runs")]),
+            (ax[1], "test_final", "CLEAN test, lr picked on clean val (oracle)", [(TB, BLUE, "-", "no clipping"), (L["clip_oracle"], ORANGE, "-", "clip")]),
+            (ax[2], "test_noisy_final", "PERTURBED test, lr picked on perturbed val", [(T, BLUE, "-", "no clipping"), (L["clip"], ORANGE, "-", "clip, own lr"), (TC, ORANGE, ":", "clip, lr of the unclipped runs")])]:
+        for TT, col, ls, lab in sets:
+            a.errorbar(bs, [TT[str(b)][key]["mean"] for b in bs], [TT[str(b)][key]["std"] for b in bs], color=col, ls=ls, marker="o",
+                       ms=4, capsize=3, label=lab)
+        a.set_xscale("log"); a.set_xticks(bs); a.set_xticklabels([f"{b:g}" for b in bs], fontsize=8); a.minorticks_off()
+        a.set_xlabel("b"); a.set_title(title, fontsize=9); a.legend(fontsize=7); a.set_ylim(0, 0.9)
+    ax[0].set_ylabel("accuracy (3 seeds, ±1 sd)")
+    save(fig, "p3_clip_tuned")
+
+
 def extra_tables():
     def grp(names):
         sm = [summ(n) for n in names]
@@ -779,7 +814,7 @@ def main():
     S["data"] = js(f"{RESULTS}/data/stats.json")
     S["choices"] = js(f"{RESULTS}/choices.json")
     for f in [fig_lr, fig_main, fig_grid, fig_baselines, fig_partition, fig_controls, fig_trace, fig_ray, fig_dp,
-              fig_images, fig_privacy, fig_validation, fig_perclient, extra_tables, eps_table]:
+              fig_images, fig_privacy, fig_validation, fig_perclient, extra_tables, fig_late, eps_table]:
         try:
             f()
         except Exception as e:   # keep going on partial results, but say so loudly

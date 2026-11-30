@@ -8,7 +8,7 @@
 | Part 1.1, FedAvg ($C=0.1$, $E=1$, $B=32$, lr 0.3, 1000 rounds) | test accuracy **{{final|test_acc_best|mean:.4f}} ± {{final|test_acc_best|std:.4f}}** (5 seeds) |
 | Part 1.2, Ray actors, 4 clients per round | test accuracy **{{ray|test_best:.4f}}**; bit-identical to the sequential run with the same seed |
 | Part 2, Laplace noise $b=0.1$ (my choice) | test accuracy **{{dp|0.1|test_final|mean:.4f}} ± {{dp|0.1|test_final|std:.4f}}** (3 seeds) |
-| bounds | majority class {{baselines|majority|val_acc:.3f}} · local-only {{baselines|local_only|own_val|mean:.3f}} · centralized {{baselines|central|best_val|mean:.3f}} (val) |
+| bounds | majority class {{baselines|majority|val_acc:.3f}} · local-only {{baselines|local_only|own_val|mean:.3f}} · centralized, tuned lr {{late|central_chosen|best_val|mean:.3f}} (val) |
 
 **Validation tests.** "Prediction" is what I wrote in `PLAN.md` or the test code before the run. A dagger (†) marks expectations that I did not write down beforehand, so they are weaker evidence. Details and discussion are in the sections given.
 
@@ -27,7 +27,7 @@
 | fluctuation vs clients per round (3.1) | shrinks with $m$; $1/\sqrt m$ (ratio 2.2)† | ratio {{fluctuation_E5|0.02|mean:.4f}}/{{fluctuation_E5|0.1|mean:.4f}} | roughly, a bit larger |
 | IID ≥ natural $\gg$ pathological (3.6) | yes | {{partition|iid,E=1|val|mean:.3f}} / {{partition|natural,E=1|val|mean:.3f}} / {{partition|pathological,E=1|val|mean:.3f}} | as predicted |
 | non-IID cost grows with E (3.6) | yes | only early in training | **partly wrong** |
-| bounds: majority < local < FedAvg ≤ centralized (3.4) | yes | val: yes; test: FedAvg {{final|test_acc_best|mean:.3f}} vs centralized {{baselines|central|test_best|mean:.3f}} | on val only; centralized lr not tuned |
+| bounds: majority < local < FedAvg ≤ centralized (3.4) | yes | val: yes; test: FedAvg {{final|test_acc_best|mean:.4f}} vs tuned centralized {{late|central_chosen|test_best|mean:.4f}} | val: as predicted; test: a tie |
 | first-10-rounds trace (3.3) | weights sum to 1, loss falls every round, local loss < global | sums 1, {{trace|loss_decreased_rounds}}/10 rounds, {{trace|local_lt_before:.0%}} of clients | mostly; a few local overshoots |
 | Ray = sequential, same seed, 1000 rounds (4.3) | bit-identical | weight diff {{validation|ray_full_equiv|final_max_abs_diff}}, {{validation|ray_full_equiv|rows_with_any_difference}} differing rows | as predicted |
 | actors only for selected clients (4.3) | 4 alive during, 0 between rounds | {{ray|alive_during|0}} / {{ray|alive_before|0}} | as predicted |
@@ -35,7 +35,10 @@
 | Laplace statistics (5.5) | std √2·b, kurtosis 3, KS ok, Gaussian rejected | e.g. b=0.3: {{validation|laplace|b|0.3|std:.4f}} vs {{validation|laplace|b|0.3|std_expected:.4f}}, kurtosis {{validation|laplace|b|0.3|excess_kurtosis:.2f}} | as predicted |
 | b = 0 reproduces no-noise run (5.5) | bit-identical | {{validation|b_zero|max_abs_diff_b0}} (40 rounds), {{b0_vs_final|max_weight_diff}} (1000 rounds) | as predicted |
 | clipping bias (5.5) | about 1 − b/2 and b/2 (exact closed form in 5.5) | b=0.3: {{validation|clip_bias|b|0.3|bg_mean_clipped:.4f}} / {{validation|clip_bias|b|0.3|ink_mean_clipped:.4f}} | as predicted |
-| clipping helps at large b (5.5) | yes† | worse on clean test, better on perturbed val/test, at every b | mixed |
+| clipping helps at large b (5.5) | yes† | see the next rows | mixed |
+| clipping with its own lr, $b\geq0.3$ (5.5) | loses on clean test with a smaller gap; wins on perturbed test | clean: wins at 0.3, loses at 0.5 and 1, unclear at 2; perturbed: wins everywhere | **partly wrong** |
+| tuned centralized ends above FedAvg on test (3.4) | slightly above | {{late|central_chosen|test_best|mean:.4f}} vs {{final|test_acc_best|mean:.4f}} | **wrong**: a tie |
+| tuned $b=0$ (5.3) | picks lr 1.0; val gain < 1 point, no test gain | lr {{late|b0|lr}}; val {{late|b0|tail_val|mean:.3f}}; test {{late|b0|test_final|mean:.3f}} | as predicted |
 | training acc rises with b (noise memorised) (5.3) | yes† | 1.000 for b in 0.1–0.2 | yes, but lr also differs |
 | fresh noise more accurate but less private (5.5) | yes† / yes | {{dp_fresh|0.1|test_final|mean:.3f}} vs {{dp|0.1|test_final|mean:.3f}}; attack improves with k | as predicted, but slower than b/√k |
 | perturbed-val lr choice is good for clean accuracy (5.4) | assumed† | not for b ≥ 0.3 | **wrong**: an important limitation |

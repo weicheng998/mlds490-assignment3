@@ -85,7 +85,7 @@ my explanations; I try to say which is which.
 | Part 1.1, FedAvg ($C=0.1$, $E=1$, $B=32$, lr 0.3, 1000 rounds) | test accuracy **0.8183 ± 0.0054** (5 seeds) |
 | Part 1.2, Ray actors, 4 clients per round | test accuracy **0.8183**; bit-identical to the sequential run with the same seed |
 | Part 2, Laplace noise $b=0.1$ (my choice) | test accuracy **0.7975 ± 0.0034** (3 seeds) |
-| bounds | majority class 0.056 · local-only 0.662 · centralized 0.824 (val) |
+| bounds | majority class 0.056 · local-only 0.662 · centralized, tuned lr 0.827 (val) |
 
 **Validation tests.** "Prediction" is what I wrote in `PLAN.md` or the test code before the run. A dagger (†) marks expectations that I did not write down beforehand, so they are weaker evidence. Details and discussion are in the sections given.
 
@@ -104,7 +104,7 @@ my explanations; I try to say which is which.
 | fluctuation vs clients per round (3.1) | shrinks with $m$; $1/\sqrt m$ (ratio 2.2)† | ratio 0.0078/0.0027 | roughly, a bit larger |
 | IID ≥ natural $\gg$ pathological (3.6) | yes | 0.822 / 0.814 / 0.733 | as predicted |
 | non-IID cost grows with E (3.6) | yes | only early in training | **partly wrong** |
-| bounds: majority < local < FedAvg ≤ centralized (3.4) | yes | val: yes; test: FedAvg 0.818 vs centralized 0.814 | on val only; centralized lr not tuned |
+| bounds: majority < local < FedAvg ≤ centralized (3.4) | yes | val: yes; test: FedAvg 0.8183 vs tuned centralized 0.8182 | val: as predicted; test: a tie |
 | first-10-rounds trace (3.3) | weights sum to 1, loss falls every round, local loss < global | sums 1, 10/10 rounds, 95% of clients | mostly; a few local overshoots |
 | Ray = sequential, same seed, 1000 rounds (4.3) | bit-identical | weight diff 0.0, 0 differing rows | as predicted |
 | actors only for selected clients (4.3) | 4 alive during, 0 between rounds | 4 / 0 | as predicted |
@@ -112,7 +112,10 @@ my explanations; I try to say which is which.
 | Laplace statistics (5.5) | std √2·b, kurtosis 3, KS ok, Gaussian rejected | e.g. b=0.3: 0.4244 vs 0.4243, kurtosis 3.00 | as predicted |
 | b = 0 reproduces no-noise run (5.5) | bit-identical | 0.0 (40 rounds), 0.0 (1000 rounds) | as predicted |
 | clipping bias (5.5) | about 1 − b/2 and b/2 (exact closed form in 5.5) | b=0.3: 0.8554 / 0.1450 | as predicted |
-| clipping helps at large b (5.5) | yes† | worse on clean test, better on perturbed val/test, at every b | mixed |
+| clipping helps at large b (5.5) | yes† | see the next rows | mixed |
+| clipping with its own lr, $b\geq0.3$ (5.5) | loses on clean test with a smaller gap; wins on perturbed test | clean: wins at 0.3, loses at 0.5 and 1, unclear at 2; perturbed: wins everywhere | **partly wrong** |
+| tuned centralized ends above FedAvg on test (3.4) | slightly above | 0.8182 vs 0.8183 | **wrong**: a tie |
+| tuned $b=0$ (5.3) | picks lr 1.0; val gain < 1 point, no test gain | lr 1.0; val 0.820; test 0.812 | as predicted |
 | training acc rises with b (noise memorised) (5.3) | yes† | 1.000 for b in 0.1–0.2 | yes, but lr also differs |
 | fresh noise more accurate but less private (5.5) | yes† / yes | 0.823 vs 0.797; attack improves with k | as predicted, but slower than b/√k |
 | perturbed-val lr choice is good for clean accuracy (5.4) | assumed† | not for b ≥ 0.3 | **wrong**: an important limitation |
@@ -205,6 +208,8 @@ The server keeps one flat weight vector $w$ for the network 784 $\rightarrow$ 12
 2. **Local update.** Each selected client $k$ starts from $w$ and runs $E$ epochs of plain mini-batch SGD (batch $B$, learning rate $\eta$, no momentum, no weight decay) on its own 80% train split: a new random order every epoch, the last batch may be smaller, mean cross-entropy loss. The client's random numbers come from a seed made from (run seed, round, client id), so they do not depend on which process runs the client.
 3. **Aggregation.** The results are **sorted by client id** and averaged with weights $a_k=n_k/\sum_{j\in S_t}n_j$, where $n_k$ is the size of client $k$'s train split (the server knows it). The code asserts $|\sum_k a_k-1|<10^{-12}$ every round; the sum is accumulated in float64 and cast back to float32.
 4. **Metrics.** The *global* model is evaluated on the union of all 100 clients' train splits and on the union of their val splits (loss and accuracy). The checkpoint with the best aggregated val accuracy is kept as `best.pt`, the last one as `final.pt`.
+
+**Reproducibility has a limit that I measured.** Runs with the same seed are bit-identical on the same GPU model, but not across GPU models. The same centralized run (lr 0.3, same seeds) on a GTX 1080 and on an RTX 2080 Ti is identical after one epoch and then drifts apart through rounding; the best val accuracy of a seed differed by up to 0.3 points. My runs used both GPU models, so differences of this size between two configurations should not be trusted. The bit-for-bit comparisons in this report (Ray, $b=0$) were made on one GPU model.
 
 Plain SGD (no momentum, no server learning rate) was chosen on purpose: it is the algorithm in McMahan et al. (2017), and it makes the exact equivalence test in Section 3.5 possible.
 
@@ -333,12 +338,11 @@ What I expected and what I measured:
 
 * **Majority class** (always "O"): 0.056 val accuracy. A client predicting its own most frequent class: 0.066.
 * **Local only**: every client trains its own model on its own train split (same network, lr, $B$), no communication; the number of epochs (128 for seed 0) is chosen on the clients' own val splits. Accuracy on their own val splits: **0.662**; on the pooled val set of all users (i.e. how well one user's model reads other people's writing): only 0.290.
-* **Centralized**: one model trained with the same SGD on the pooled train data (3 seeds). Best val accuracy 0.824 at epoch 29 on average, then it overfits (train accuracy 0.990, val 0.806 after 200 epochs). Test accuracy of `best.pt`: 0.8143 ± 0.0035.
+* **Centralized**: one model trained with the same SGD on the pooled train data (3 seeds). Best val accuracy 0.824 at epoch 29 on average, then it overfits (train accuracy 0.990, val 0.806 after 200 epochs). Test accuracy of `best.pt`: 0.8143 ± 0.0035. These runs (and the figure) use the FedAvg lr of 0.3. Later I tuned the centralized lr as well (0.01, 0.03, 0.1, 0.3, 1.0; 3 seeds; rule committed before running): best val accuracy 0.811, 0.824, 0.827, 0.824, 0.798. **lr 0.1 is best: val 0.8265 ± 0.0028, test 0.8182 ± 0.0017.**
 
 ![Left: validation accuracy of the bounds and of FedAvg (best round; error bars = sd over seeds). Right: learning curves of the local-only (mean over clients) and centralized baselines.](../results/figures/p1_baselines.png){width=95%}
 
-On validation the order is what I predicted: majority $\ll$ local only < FedAvg ≤ centralized (FedAvg 0.819, centralized 0.824). On the *test* set FedAvg is slightly higher (FedAvg 0.8183 ± 0.0054 vs centralized 0.8143 ± 0.0035), about within the seed spread. One caveat: I used the FedAvg learning rate for the centralized model and did not tune it, so it is a reference and not a true upper bound. I was surprised that the gap is so small. My reading is that for this data set the non-IID-ness between writers
-is mild (Section 3.6), and that the limit is the small model, not the federated training. Collaboration helps a lot:
+On validation the order is what I predicted: majority $\ll$ local only < FedAvg ≤ centralized (FedAvg 0.8192, tuned centralized 0.8265). On the *test* set the tuned centralized model (0.8182 ± 0.0017) and FedAvg (0.8183 ± 0.0054) are the same. Before the tuning I had written that centralized would end slightly above FedAvg on test; that was wrong. I was surprised that the gap is so small. My reading is that the non-IID-ness between writers is mild here (Section 3.6), and that the small model is the limit, not the federated training. Collaboration helps a lot:
 95% of the clients get a better accuracy on their own val split from the global model than from their own local model.
 
 ![Left: val accuracy of the global FedAvg model on each client's val split vs the client's size (colour = number of classes). Right: the same against the local-only model of that client; dots above the diagonal are clients that gain from federation.](../results/figures/p1_perclient.png){width=92%}
@@ -510,8 +514,7 @@ the ε would be about 100 times larger. Section 5.5 measures this with an attack
 noise there: a background pixel becomes $\min(1+\varepsilon,1)$, whose mean is $1-b/2$, and an ink pixel at 0 gets mean $+b/2$ (for small $b$; Section 5.5 has the exact formula for clipping on both sides). So clipping shrinks the contrast between ink and background by about $b$ and biases every pixel, while the
 unclipped $X'$ is unbiased ($\mathbb{E}[X']=X$). Clipping is post-processing, so it does not change the privacy
 guarantee either way; it is purely a question of accuracy. Inverting the image does not help here: after
-inversion the background is at 0 and gets the same bias with the opposite sign. I measured the bias and the effect on accuracy
-(Section 5.5), and kept "no clipping".
+inversion the background is at 0 and gets the same bias with the opposite sign. I measured the bias and the effect on accuracy (Section 5.5). The accuracy results are mixed, so the main reason I keep "no clipping" is that the handout defines $X'=X+\varepsilon$.
 
 **Decision 3: tune the learning rate for every $b$, on the perturbed validation split.** Noisy inputs have a much
 larger scale (std $\sqrt2\,b$ per pixel), so I expected the best learning rate to change with $b$. A private client
@@ -572,7 +575,7 @@ perturbed data 0.706 (curves above). **The test accuracy is 0.797 ± 0.003**
 
 **Question 3: how the noise scale affects training and test accuracy.** I see three regimes.
 
-1. **$b\leq0.05$: little or no cost when the lr is tuned.** Test accuracy stays at 0.815–0.813 (no noise: 0.815). The noise is small compared with the ink/background difference of 1 (std 0.071 at $b=0.05$). One caveat: these runs use lr 1.0 and the $b=0$ run uses lr 0.3, because I did not retune $b=0$. With lr fixed at 0.3 (seed 0 only) test accuracy does fall: 0.815, 0.811, 0.805 and 0.780 for $b$ = 0.01, 0.03, 0.05, 0.1. The higher lr also explains part of the higher training accuracy.
+1. **$b\leq0.05$: little or no cost when the lr is tuned.** Test accuracy stays at 0.815–0.813 (no noise: 0.815). The noise is small compared with the ink/background difference of 1 (std 0.071 at $b=0.05$). The table uses lr 0.3 for $b=0$ (the Part 1.1 model) but lr 1.0 for these $b$, so I later tuned $b=0$ with the same rule. It also picks lr 1.0; its test accuracy is 0.812 ± 0.005 (3 seeds), so with the same lr $b\leq0.05$ costs nothing that I can measure. With lr fixed at 0.3 (seed 0 only) there is a small loss: 0.815, 0.811, 0.805 and 0.780 for $b$ = 0.01, 0.03, 0.05, 0.1. The higher lr also explains part of the higher training accuracy.
 2. **$0.1\leq b\leq0.2$: test accuracy falls, while training accuracy goes *up* to 1.000.** This surprised me at first. My explanation: with continuous noise in 784 dimensions, every noisy training image is unique and almost surely linearly separable from the others, so the network can memorise the training set through the noise itself. The right panel shows it: on the *clean* versions of the same training images, accuracy falls (0.842 at $b=0.1$, 0.758 at $b=0.2$). So "training accuracy" stops measuring learning and starts measuring memorisation of noise. The gap between training and test accuracy is therefore not a sign of a bug, but of overfitting to the noise.
 3. **$b\geq0.3$: accuracy collapses**, to 0.376 at $b=1$ and 0.189 at $b=2$ — still well above the majority class (0.056), so even very noisy images carry some signal when averaged over many images. The jump in the *training* curve between $b=0.2$ and $0.3$ (1.000 $\rightarrow$ 0.493) is mostly caused by the learning rate changing from 2.0 to 0.01 (next subsection), not by the noise alone; I want to be clear about this because the plot alone suggests otherwise.
 
@@ -583,7 +586,7 @@ never seen. (b) The validation accuracy on perturbed data tracks the perturbed-t
 perturbed validation set is an unbiased estimate of performance on *noisy* data, but not of performance on clean data.
 
 **Which $b$ would I use? $b=0.1$.** My rule was: the largest $b$ whose accuracy on clean *validation* images is within about 3
-points of the no-noise model (the rule uses no test data, but I must say that I set it after I had seen the whole table, including the test column, so it is not a blind choice; clean val data is also something a private client would not share). At $b=0.1$ the clean val accuracy is
+points of the no-noise model (the rule uses no test data, but I must say that I set it after I had seen the whole table, including the test column, so it is not a blind choice; clean val data is also something a private client would not share). (Against the $b=0$ model with the tuned lr, whose val accuracy is 0.817, the rule gives the same $b$.) At $b=0.1$ the clean val accuracy is
 0.792 vs 0.814; the next value, $b=0.2$, loses about 9 points. The noise at $b=0.1$ is
 visible (std 0.14 per pixel), and it gives per-pixel ε = 10.
 **But I do not think $b=0.1$ protects the images much**, and I want to be honest about that. The formal per-image ε
@@ -648,11 +651,24 @@ $X+\frac b2(e^{-X/b}-e^{-(1-X)/b})$:
 | 0.3 | 0.8554 / 0.8554 | 0.1450 / 0.1446 | 1.0000 |
 | 1.0 | 0.6839 / 0.6839 | 0.3165 / 0.3161 | 0.9999 |
 
-**Ablations: clipping and fresh noise** (same lr per $b$ as the main runs; clipping 3 seeds, fresh noise 2 seeds).
+**Ablations: clipping and fresh noise** (this figure: same lr per $b$ as the main runs; clipping 3 seeds, fresh noise 2 seeds).
 
 ![Left: clean test accuracy with and without clipping. Right: noise drawn once (main) vs fresh noise every local epoch.](../results/figures/p3_dp_ablations.png){width=92%}
 
-* **Clipping: worse on clean images, better on noisy images.** On the clean test set it is lower at every $b$ I tried: 0.779 vs 0.797 at $b=0.1$, 0.365 vs 0.563 at $b=0.3$, 0.263 vs 0.376 at $b=1$. But on *perturbed* data it is higher at every $b$: perturbed-test accuracy 0.753 vs 0.710 at $b=0.1$, 0.441 vs 0.414 at $b=0.3$, 0.157 vs 0.096 at $b=1$ (the test copy is clipped too). So a private client that can only look at its noisy val data would choose clipping. I kept "no clipping" because the handout defines $X'=X+\varepsilon$ and scores the clean test set. Two caveats: the lr was tuned for the unclipped data only, and a model trained on clipped noisy images has a biased background, so clean images are further from what it saw. I would not say that clipping is worse in general.
+* **Clipping: the answer depends on the lr and on which test set I use.** My first comparison (figure above, left) gave the clipped runs the lr that was tuned for *unclipped* data. There clipping was lower on clean test images at every $b$ (for example 0.365 vs 0.563 at $b=0.3$). That was not fair, so I tuned the lr for the clipped data too (same 7 values, seed 0, perturbed val; then 3 seeds). I committed the rule and a prediction to `PLAN.md` first. Each cell is "no clipping / clipping":
+
+| $b$ | clean test, lr from perturbed val | clean test, lr from clean val (oracle) | perturbed test, lr from perturbed val | lr used (perturbed val) |
+|---|---|---|---|---|
+| 0.05 | 0.815 / 0.807 | 0.815 / 0.807 | 0.784 / 0.800 | 1.0 / 1.0 |
+| 0.1 | 0.797 / 0.778 | 0.797 / 0.778 | 0.710 / 0.753 | 1.0 / 1.0 |
+| 0.3 | 0.563 / 0.621 | 0.683 / 0.621 | 0.414 / 0.471 | 0.01 / 1.0 |
+| 0.5 | 0.527 / 0.364 | 0.547 / 0.504 | 0.266 / 0.313 | 0.01 / 0.03 |
+| 1.0 | 0.376 / 0.263 | 0.376 / 0.376 | 0.096 / 0.157 | 0.01 / 0.01 |
+| 2.0 | 0.189 / 0.222 | 0.189 / 0.286 | 0.054 / 0.083 | 0.003 / 0.01 |
+
+![**Clipping with its own learning rate** (3 seeds, ±1 sd). Left: clean test accuracy, lr chosen on the perturbed val split; dotted = my first, unfair comparison. Middle: lr chosen on the clean val split. Right: accuracy on a perturbed test copy (clipped as well for the clipped runs).](../results/figures/p3_clip_tuned.png){width=100%}
+
+On *perturbed* test images clipping is better at every $b$. On *clean* test images it is worse at $b\leq0.1$, better at $b=0.3$, worse at $b=0.5$ and $1$, and at $b=2$ the difference is within the spread. With the oracle lr it is worse up to $b=0.5$, equal at $b=1$ and better at $b=2$ (where the unclipped lr sits at the edge of my grid, so this point is uncertain). My prediction was that clipping still loses on clean test for $b\geq0.3$ with a smaller gap, and wins on perturbed test: the second half was right, the first half only partly. Part of the jumping at $b=0.3$ and $0.5$ comes from the lr that the perturbed val split picks (Section 5.4), not from clipping itself. At my chosen $b=0.1$ clipping is about 2 points worse on clean test and about 4 points better on perturbed test. So I would not say that clipping is good or bad in general.
 * **Fresh noise every epoch is more accurate at small $b$** (0.823 vs 0.797 at $b=0.1$; 2 seeds), as I expected: new noise each epoch acts like data augmentation and prevents memorising one fixed noise pattern. At $b=0.3$ and $1$ (small lr) there is no difference. The accuracy gain is not free (next paragraph).
 
 **An empirical privacy test** (`reid_attack`, non-standard). A strong attacker knows all 31,825 clean training
@@ -690,7 +706,7 @@ measured curve should be read as a lower bound on what an attacker could do.
 
 In rough order of what I think would teach me most:
 
-1. **Tune jointly, and with more seeds.** I tuned lr first (at $E=5$) and then $C$ and $E$; afterwards lr = 1.0 looked slightly better at $E=1$ on validation (not on test). A joint search over (lr, $E$, $B$, rounds) with 5+ seeds and a proper statistical test (paired over seeds) would tell me which of my 0.3–0.5-point differences are real. For Part 2, I would also tune the number of rounds per $b$, because the small learning rates chosen for large $b$ were probably not converged after 1000 rounds.
+1. **Tune jointly, and with more seeds.** I tuned lr first (at $E=5$) and then $C$ and $E$; afterwards lr = 1.0 looked slightly better at $E=1$ on validation (not on test). The late tuning of the baselines showed how much an untuned lr can change a conclusion. A joint search over (lr, $E$, $B$, rounds) with 5+ seeds and a proper statistical test (paired over seeds) would tell me which of my 0.3–0.5-point differences are real. For Part 2, I would also tune the number of rounds per $b$, because the small learning rates chosen for large $b$ were probably not converged after 1000 rounds.
 2. **Separate overfitting from client drift.** Large $E$ lowered the final val accuracy. A run with weight decay or dropout, and a run with FedProx (a proximal term towards the global model), would show which of the two causes it. The exact relation "E = 2 deviates from GD by O(lr²)" could be extended into a measured drift-vs-heterogeneity curve by mixing the IID and pathological partitions with a parameter.
 3. **A proper privacy evaluation of the input mechanism.** My re-identification attack assumes the attacker knows the clean images. I would add (a) membership inference on the trained model, comparing clients' train vs val images, which is closer to what an attacker of a federated model can do, (b) a reconstruction attack (denoising $X'$ with a model trained on public EMNIST) to measure how much of each image an attacker can recover at each $b$, and (c) compare with DP-SGD on the client updates (clipping + Gaussian noise, with a privacy accountant), which protects a whole client's contribution with a meaningful ε. I suspect DP-SGD gives much better accuracy for the same formal ε, but I have not measured it.
 4. **Noise-aware training for Part 2.** The model memorises the noise (perturbed-train accuracy 1.0 at moderate $b$). Denoising the inputs (e.g. a local average filter, which is post-processing and keeps the guarantee), a smaller first layer, or data augmentation with *simulated* extra noise might recover accuracy. A model selection rule that works under privacy (my perturbed-val rule picked bad learning rates for $b\geq0.3$) would also be worth studying: for example, a small public clean validation set, or a correction for the known noise level.

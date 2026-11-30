@@ -82,4 +82,4 @@ clone were read against the list. Problems found and fixed: B2 (commands cut off
 (results/data/stats.json was git-ignored by mistake), C9 (loader opened the test file), and several sentences that did not
 match the numbers (duplicate leak, clipping, upper bound, predictions not recorded in advance).
 
-Known limitations (also in the report): lr tuned before E (lr 1.0 slightly better on val at E = 1); DP lr at b >= 1.5 at the grid edge; perturbed-val lr choice hurts clean accuracy at b >= 0.3; 2 seeds for partition/controls/fresh-noise.
+Known limitations (also in the report): lr tuned before E (lr 1.0 slightly better on val at E = 1); results are bit-reproducible only on the same GPU model; DP lr at b >= 1.5 at the grid edge; perturbed-val lr choice hurts clean accuracy at b >= 0.3; 2 seeds for partition/controls/fresh-noise.

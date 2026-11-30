@@ -1,0 +1,24 @@
+{
+ "name": "b0tuned_s0",
+ "best_round": 958,
+ "best_val_acc": 0.8254568367989918,
+ "final": {
+  "round": 1000,
+  "train_loss": 0.1800838139072745,
+  "train_acc": 0.9412853429944081,
+  "val_loss": 0.8319157177949748,
+  "val_acc": 0.8216761184625079,
+  "weight_sum": 1.0,
+  "m": 10,
+  "local_loss_first": 0.167813578514227,
+  "local_loss_last": 0.167813578514227,
+  "t_round": 0.057291507720947266,
+  "t_train": 0.0520172119140625,
+  "clients": "10 15 43 49 58 66 67 79 90 97"
+ },
+ "tail20_val_acc": 0.8186279143037177,
+ "tail20_train_acc": 0.9406808694967317,
+ "seconds": 73.9391233921051,
+ "m": 10,
+ "diverged_round": null
+}

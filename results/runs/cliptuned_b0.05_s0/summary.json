@@ -1,0 +1,28 @@
+{
+ "name": "cliptuned_b0.05_s0",
+ "best_round": 976,
+ "best_val_acc": 0.8062381852551985,
+ "final": {
+  "round": 1000,
+  "train_loss": 0.08284106693596804,
+  "train_acc": 0.9820430022840041,
+  "val_loss": 0.959412197985586,
+  "val_acc": 0.8005671077504726,
+  "train_acc_clean": 0.9027329290383556,
+  "val_loss_clean": 0.9891438186732041,
+  "val_acc_clean": 0.8097038437303088,
+  "weight_sum": 1.0,
+  "m": 10,
+  "local_loss_first": 0.0719954730262539,
+  "local_loss_last": 0.0719954730262539,
+  "t_round": 0.06325793266296387,
+  "t_train": 0.05138897895812988,
+  "clients": "10 15 43 49 58 66 67 79 90 97"
+ },
+ "tail20_val_acc": 0.7983459357277882,
+ "tail20_train_acc": 0.979243128298023,
+ "seconds": 71.02066421508789,
+ "m": 10,
+ "diverged_round": null,
+ "tail20_val_acc_clean": 0.8084751102709516
+}

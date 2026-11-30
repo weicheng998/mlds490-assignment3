@@ -73,3 +73,7 @@ Note: I have already seen the untuned results and their test accuracy, so this i
 Predictions: (1) tuned centralized beats the untuned one on val by 0 to 1 point and ends slightly above FedAvg on test;
 (2) with its own lr, clipping still loses on clean test for b >= 0.3 but the gap gets smaller, and it still wins on perturbed test;
 (3) b = 0 picks lr 1.0 and gains less than 1 point on val, and on test there is no gain beyond the seed spread.
+
+Outcome (added after the runs): (1) val +0.3 points as predicted, test 0.8182 = FedAvg 0.8183 (predicted slightly above: wrong);
+(2) perturbed test: clipping wins at every b (right); clean test: clipping wins at b = 0.3, loses at 0.5 and 1 (partly wrong);
+(3) b = 0 picks lr 1.0, val +0.5 points, no test gain (right). Found on the way: same seed differs across GPU models (up to 0.3 points).
