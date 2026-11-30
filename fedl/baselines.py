@@ -57,7 +57,7 @@ def main():
     a = p.parse_args()
     set_deterministic()
     device = get_device(a.allow_cpu)
-    split, _, _ = get_split()
+    split, _ = get_split()
     save_json(majority(split), f"{RESULTS}/baselines/majority.json")
     for s in [0, 1]:
         r = local_only(split, device, epochs=a.epochs, seed=s)

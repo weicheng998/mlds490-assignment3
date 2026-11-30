@@ -37,32 +37,31 @@ header-includes:
 **How to run** (every command, what each test checks and its expected result are in `README.md`):
 
 ```bash
-pip install -r requirements.txt                 # + train_data.npy / test_data.npy in data/
-python -m fedl.datastats                        # data statistics (no GPU)
-bash scripts/run_group.sh 0,1,2,3 2 lr          # lr sweep            -> python -m fedl.choose
-bash scripts/run_group.sh 0,1,2,3 2 grid central                     # C x E grid, centralized
-python -m fedl.baselines && python -m fedl.choose                    # local-only, majority; -> C, E
-bash scripts/run_group.sh 0,1,2,3 2 final partition controls ray_twin batch lr_e1 dp_lr dp_fixedlr
-PY=/tmp/kgh4513/myenv/bin/python bash scripts/run_group.sh 0 1 ray  # Part 1.2 (Ray actors)
-python -m fedl.choose                                                # -> lr for every noise scale b
-bash scripts/run_group.sh 0,1,2,3 2 dp dp_clip dp_fresh              # Part 2
-python -m fedl.evaluate --all                                        # held-out test accuracy
-python -m fedl.validate && python -m fedl.validate --tests dup_leak ray_full_equiv
-python -m fedl.plot && bash report/build.sh                          # figures, summary.json, this PDF
+pip install -r requirements.txt            # data files go into data/
+export CUDA_VISIBLE_DEVICES=0              # one card for the single-process commands
+python -m fedl.datastats
+bash scripts/run_group.sh 0,1,2,3 2 lr             # learning-rate sweep
+python -m fedl.choose                              # -> lr
+bash scripts/run_group.sh 0,1,2,3 2 grid central   # C x E grid, centralized
+python -m fedl.baselines && python -m fedl.choose  # local-only; -> C, E
+bash scripts/run_group.sh 0,1,2,3 2 final partition controls batch \
+     lr_e1 dp_lr dp_fixedlr
+bash scripts/run_group.sh 0 1 ray_twin             # same host as Ray run
+bash scripts/run_group.sh 0 1 ray                  # Part 1.2 (Ray actors)
+python -m fedl.choose                              # -> lr for every b
+bash scripts/run_group.sh 0,1,2,3 2 dp dp_clip dp_fresh dp_oracle
+bash scripts/final_checks.sh 0             # test accuracy + validation suite
+PY=python bash scripts/ray_checks.sh 0     # Ray validation tests
+python -m fedl.plot && bash report/build.sh
 ```
 
 Training, evaluation and validation **require CUDA** and stop with an error if no GPU (or more than one GPU) is
 visible; `--allow-cpu` exists only for local smoke tests. Single run:
 `python -m fedl.train --name x --C 0.1 --E 1 --B 32 --lr 0.3 --rounds 1000 --seed 0 [--b 0.3 --executor ray]`.
 
-**Where the numbers come from.** Every number in this report is read from a result file. `fedl/plot.py` makes the
-figures and collects the numbers into `results/summary.json`; `report/build.py` fills them into this text and
-refuses to build if one is missing. Test accuracy is computed by `fedl/evaluate.py`, the only module that opens
-`test_data.npy`; the training code never loads it, and every hyperparameter was chosen by `fedl/choose.py` from
-validation accuracy only.
+**Where the numbers come from.** `fedl/plot.py` makes the figures and collects the numbers into `results/summary.json`; `report/build.py` fills them into this text and refuses to build if one is missing. Nearly all result numbers come this way. A few descriptive ones (for example class percentages in Section 1.1, step timings, rounded differences) are typed by hand, and I checked them against the results. Test accuracy is computed by `fedl/evaluate.py`. The learning rates, $C$ and $E$ were chosen by `fedl/choose.py` from validation accuracy only ($B=32$ and 1000 rounds were fixed beforehand). In the final check I noticed that, when the experiments ran, the data loader also read `test_data.npy` and threw it away without using it. I fixed this: now only `evaluate.py` and `datastats.py` (which describes the data) open the file, and the train/val split is byte-identical before and after the fix.
 
-**How I approached validation.** Most of the grade is about showing the algorithm is correct and tuned, so for
-each test I wrote down the expected outcome first (in `fedl/validate.py` and `README.md`), then measured. Where I
+**How I approached validation.** Most of the grade is about showing the algorithm is correct and tuned, so for most tests I wrote an expected outcome in `PLAN.md` or in the test code before running it. Not all of them: some expectations were only in my head, and some were put into words after I saw the result. The table on the next page marks this. Where I
 could, I compared against something that does not share code with my FedAvg: an autograd + `torch.optim.SGD`
 reference, a closed form, a statistical test, or a re-run of the same seed through a different execution path.
 Several of my predictions were wrong or only partly right (they are marked in the table on the next page), and I

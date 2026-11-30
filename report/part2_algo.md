@@ -41,5 +41,5 @@ Plain SGD (no momentum, no server learning rate) was chosen on purpose: it is th
 | Val split missing classes; classes seen only in val | metrics on the pooled val set (all 62 classes); per-class accuracy undefined (not 0) for absent classes | Section 1.3 |
 | Duplicates inside a user / across users / in test | removed before the split; test kept, accuracy also reported without the overlap | `dup_leak` (Section 3.5) |
 | Divergence (lr too large, large noise) | non-finite weights $\rightarrow$ run stops, keeps the last finite model, and is marked "diverged" | it happened in the DP lr sweep for lr = 2 at $b=1$ and lr ≥ 1 at $b\geq1.5$ (Section 5.4) |
-| Test data leaking into choices | `train.py` never opens the test file; selection script reads only val metrics | code structure |
+| Test data leaking into choices | selection script reads only val metrics; training now uses `load_train`, which does not open the test file | I logged the files opened while building the training data (this is how I found the loader issue, see first pages) |
 | More than one GPU visible / no GPU | hard error at start-up | `fedl/common.py:get_device` |

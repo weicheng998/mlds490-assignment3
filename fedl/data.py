@@ -14,13 +14,17 @@ SPLIT_SEED = 20260   # the 80/20 split is part of the problem definition: fixed 
 NOISE_TAG = 777      # separates the noise RNG stream from everything else
 
 
-def load_raw(data_dir=DATA_DIR):
-    """-> clients: list of (X float32 [n,28,28], y int64 [n]); test: (X, y)."""
+def load_train(data_dir=DATA_DIR):
+    """-> list of 100 clients (X float32 [n,28,28], y int64 [n]). Does not touch the test file."""
     tr = np.load(os.path.join(data_dir, "train_data.npy"), allow_pickle=True)
+    return [(np.asarray(c["images"], dtype=np.float32), np.asarray(c["labels"], dtype=np.int64)) for c in tr]
+
+
+def load_raw(data_dir=DATA_DIR):
+    """-> clients, (X_test, y_test). Only for fedl.evaluate (test accuracy) and fedl.datastats (description)."""
     te = np.load(os.path.join(data_dir, "test_data.npy"), allow_pickle=True)
-    clients = [(np.asarray(c["images"], dtype=np.float32), np.asarray(c["labels"], dtype=np.int64)) for c in tr]
     test = (np.asarray(te[0]["images"], dtype=np.float32), np.asarray(te[0]["labels"], dtype=np.int64))
-    return clients, test
+    return load_train(data_dir), test
 
 
 def img_hash(x):
@@ -63,11 +67,11 @@ def split_clients(clients, val_frac=0.2, seed=SPLIT_SEED):
 
 
 def get_split(dedup_data=True, data_dir=DATA_DIR):
-    clients, test = load_raw(data_dir)
+    clients = load_train(data_dir)
     removed = 0
     if dedup_data:
         clients, removed = dedup(clients)
-    return split_clients(clients), test, removed
+    return split_clients(clients), removed
 
 
 def _reassign(Xs, ys, sizes, order):

@@ -18,7 +18,7 @@ from scipy import stats
 
 from .common import (RESULTS, ROOT, evaluate, get_device, init_weights, load_flat, make_model, predict,
                      save_json, set_deterministic, sub_seed)
-from .data import duplicate_groups, get_split, img_hash, laplace_noise, load_raw, perturb, split_clients
+from .data import duplicate_groups, get_split, img_hash, laplace_noise, load_train, perturb, split_clients
 from .fedavg import Federation, aggregate, laplace_torch, local_update, num_selected, run_fedavg
 
 OUT = f"{RESULTS}/validation"
@@ -352,7 +352,7 @@ def reid_attack(device):
     """Empirical privacy: an attacker who knows all clean training images gets X' of one of them and
     guesses which one by nearest neighbour in L1 (the Laplace maximum-likelihood rule).
     Success rate vs b, and vs the number k of independent noisy copies at b = 1 (fresh-noise-per-epoch case)."""
-    clients, _ = load_raw()
+    clients = load_train()
     pool = torch.as_tensor(np.concatenate([X for X, _ in clients]).reshape(-1, 784), device=device)
     N = len(pool)
     rng = np.random.default_rng(0)
@@ -412,7 +412,7 @@ def dup_leak(device):
     """Needs runs ctl_nodedup_s0/1. Without dedup, val images whose exact copy sits in the same client's
     train split are predicted far more often correctly than other val images."""
     import os
-    clients, _ = load_raw()
+    clients = load_train()
     split = split_clients(clients)
     hashes_tr = [{img_hash(x) for x in c["Xtr"]} for c in split]
     straddle = [np.array([img_hash(x) in hashes_tr[k] for x in c["Xva"]]) for k, c in enumerate(split)]

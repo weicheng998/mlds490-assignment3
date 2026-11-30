@@ -471,10 +471,14 @@ def fig_ray():
             ax.axvline(l["t_round1"] - t0, color=ORANGE, lw=1)
         ax.set_yticks([i * 5 + 1.5 for i in range(nr)]); ax.set_yticklabels([f"round {l['round']}" for l in log[:nr]])
         ax.invert_yaxis(); ax.set_xlabel("wall-clock seconds")
-        ax.barh([], [], color=GRAY, label="actor start-up (process + CUDA + data)")
-        ax.barh([], [], color=BLUE, label="local training (E epochs)")
-        ax.plot([], [], color=ORANGE, label="round end (aggregation, actors killed)")
-        ax.legend(fontsize=7, loc="lower right"); ax.set_title("Ray actor timeline: a fresh actor per selected client per round", fontsize=10)
+        from matplotlib.patches import Patch
+        from matplotlib.lines import Line2D
+        ax.legend(handles=[Patch(color=GRAY, label="actor start-up (process + CUDA + data)"),
+                           Patch(color=BLUE, label="local training (E epochs)"),
+                           Line2D([], [], color=ORANGE, label="round end (aggregation, actors killed)")],
+                  fontsize=7, loc="lower left")
+        ax.set_xlim(0, (log[nr - 1]["t_round1"] - t0) * 1.15)
+        ax.set_title("Ray actor timeline: a fresh actor per selected client per round", fontsize=10)
         save(fig, "p2_ray_timeline")
     S["ray"] = R
 
@@ -559,7 +563,8 @@ def fig_dp():
     ax[0].set_title("aggregated training accuracy (perturbed train data)", fontsize=9)
     ax[1].set_title("aggregated validation accuracy (perturbed val data)", fontsize=9)
     for a in ax:
-        a.set_xlabel("communication round"); a.legend(fontsize=8); a.set_ylim(0, 1)
+        a.set_xlabel("communication round"); a.set_ylim(0, 1.02)
+    ax[1].legend(fontsize=8, loc="center left", bbox_to_anchor=(1.01, 0.5))
     ax[0].set_ylabel("accuracy")
     save(fig, "p3_dp_curves")
     # clean vs noisy val for the main b
@@ -612,7 +617,7 @@ def fig_dp():
 
 def fig_images():
     from .data import get_split, laplace_noise
-    split, _, _ = get_split()
+    split, _ = get_split()
     X = split[3]["Xtr"][:3]
     bs = [0, 0.05, 0.1, 0.3, 0.5, 1.0, 2.0]
     fig, ax = plt.subplots(6, len(bs), figsize=(1.35 * len(bs), 8.4))
@@ -715,7 +720,7 @@ def fig_perclient():
     if not pc:
         return warn("perclient")
     from .data import get_split
-    split, _, _ = get_split()
+    split, _ = get_split()
     ncls = [len(np.unique(c["ytr"])) for c in split]
     n = [len(c["ytr"]) for c in split]
     lo = js(f"{RESULTS}/baselines/local_only_s0.json")

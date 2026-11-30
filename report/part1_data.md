@@ -30,7 +30,7 @@ smallest user (25) has only {{data|users|25|n}} images; {{data|users|25|frac_dig
 {{data|users|36|n_classes}} classes. The large users (67, 63) are close to the overall distribution (TV distance
 {{data|users|67|tv_to_overall:.2f}} and {{data|users|63|tv_to_overall:.2f}}). Besides label skew, each user has their
 own handwriting style (feature skew), which the histograms cannot show. I think this is the more important kind
-of non-IID-ness for this data set, and Section 3.6 tries to separate the two.
+of non-IID-ness for this data set, but I did not run an experiment that separates the two (Section 3.6 changes both at once).
 
 ![Left: images per user. Middle: classes per user. Right: classes per user in the 80% train and 20% val split.](../results/figures/data_sizes.png){width=92%}
 
@@ -75,5 +75,4 @@ gives {{data|n_train_split:,}} train and {{data|n_val_split:,}} validation image
   distribution is close to the training one (TV distance {{data|tv_pooled_train_val:.3f}}). It does matter for the
   *local-only* baseline (Section 3.4): a user can never predict a class it has not seen. When I compute per-class
   accuracy, classes with no examples give "undefined" (None), not 0.
-* **Small users.** The smallest user has {{data|per_client_min}} images, so 94 train and 24 val. Its 24-image val
-  accuracy is very noisy, which is another reason I only use aggregated (sample-weighted) metrics for decisions.
+* **Small users.** The smallest user has {{data|per_client_min}} images (117 after removing its duplicate), so 94 train and 23 val. Its val accuracy is very noisy, which is another reason I only use aggregated (sample-weighted) metrics for decisions.

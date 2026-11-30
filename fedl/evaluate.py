@@ -1,4 +1,4 @@
-"""Held-out test evaluation of finished runs (the ONLY module that opens test_data.npy).
+"""Held-out test evaluation of finished runs (only this module and fedl.datastats open test_data.npy).
 
   python -m fedl.evaluate --all            # every run in results/runs without test.json
   python -m fedl.evaluate --run main_s0

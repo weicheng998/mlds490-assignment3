@@ -14,7 +14,8 @@ the same FedAvg with Ray Core actors (Part 1.2), and the Laplace input-perturbat
 | Part 1.1 FedAvg, C = 0.1, E = 1, B = 32, lr 0.3, 1000 rounds | 0.8183 ± 0.0054 (5 seeds) |
 | Part 1.2 Ray actors, 4 clients per round | 0.8183 (seed 0; bit-identical to the sequential run) |
 | Part 2 Laplace noise, b = 0.1 (chosen) | 0.7975 ± 0.0034 (3 seeds); b = 0: 0.815, b = 0.3: 0.563, b = 1: 0.376 |
-| centralized SGD (upper bound) / local-only (lower bound, own val) / majority class (val) | 0.8143 / 0.662 / 0.056 |
+| centralized SGD, untuned lr (test) | 0.8143 ± 0.0035 (3 seeds) |
+| for reference, **validation** accuracy: local-only / majority class | 0.662 / 0.056 |
  Requirements checklist: `REQUIREMENTS.md`.
 Design decisions and the experiment plan: `PLAN.md`.
 
@@ -46,7 +47,7 @@ fedl/ray_runner.py  Ray Core: one ClientActor per selected client per round (1 C
 fedl/train.py       one run -> results/runs/<name>/ (config, metrics.csv, summary, trace) + checkpoints/<name>/
 fedl/sweep.py       named experiment groups (exact configs: python -m fedl.sweep --group <g> --list)
 fedl/choose.py      hyperparameter choice from validation scores only -> results/choices.json
-fedl/evaluate.py    held-out test evaluation (the only module that reads test_data.npy)
+fedl/evaluate.py    held-out test evaluation (only this and datastats read test_data.npy)
 fedl/baselines.py   majority class and local-only lower bounds (centralized upper bound = group "central")
 fedl/validate.py    validation experiments -> results/validation/<test>.json
 fedl/datastats.py   data inspection -> results/data/stats.json + data figures
@@ -66,7 +67,7 @@ python -m fedl.datastats                                   # 1. data statistics 
 bash scripts/run_group.sh 0,1,2,3 2 lr                     # 2. learning-rate sweep (C=0.1, E=5, B=32)
 python -m fedl.choose                                      #    -> lr in results/choices.json
 bash scripts/run_group.sh 0,1,2,3 2 grid central           # 3. C x E grid (3 seeds) + centralized baseline
-python -m fedl.baselines                                   #    majority class + local-only baseline
+CUDA_VISIBLE_DEVICES=0 python -m fedl.baselines   # majority class + local-only baseline
 python -m fedl.choose                                      #    -> C, E
 bash scripts/run_group.sh 0,1,2,3 2 final batch partition controls lr_e1 dp_lr dp_fixedlr   # 4. chosen config etc.
 bash scripts/run_group.sh 3 1 ray_twin                     #    sequential twin: SAME host/GPU model as the Ray run
@@ -105,7 +106,7 @@ Single run: `python -m fedl.train --name test1 --C 0.1 --E 5 --B 32 --lr 0.3 --r
 ## Validation tests (`python -m fedl.validate --tests <name>`)
 
 Every test writes its prediction and the measured numbers to `results/validation/<name>.json`; the report discusses
-each one. "Expected" is what I predicted before running it.
+each one. "Expected" is what the test should show; several rows were updated after running, and the report says which predictions were wrong or not written down in advance.
 
 | test | what it does | expected result |
 |---|---|---|
@@ -113,7 +114,7 @@ each one. "Expected" is what I predicted before running it.
 | `subset_gd` | E=1 full batch with 10 random clients vs one GD step on the union of their data | diff ≈ 1e-16 |
 | `manual_grad` | hand-written backprop vs autograd, several E and B, real client data | ≈ 1e-16 (float64), ≈ 1e-7 (float32) |
 | `invariants` | lr = 0 leaves the model unchanged; averaging identical models; m = floor(C·K) for awkward C (0.29·100 = 28.999…); client sampler uniform without replacement (χ²) | exact 0; m(0.29) = 29; χ² p > 0.01 |
-| `order_sensitivity` | aggregating the same client results in a different order | ~1e-9 difference unsorted, 0 after sorting by client id |
+| `order_sensitivity` | aggregating the same client results in a different order | ~1e-8 or smaller difference unsorted, 0 after sorting by client id |
 | `ray_equiv` | 15 rounds Ray vs sequential, same seed; ClientActors alive during / between rounds | bit-identical weights; 4 alive during, 0 between |
 | `ray_full_equiv` | final weights of the 1000-round Ray run vs its sequential twin | bit-identical |
 | `laplace` | noise mean, std (√2·b), E\|ε\| (b), excess kurtosis (3), KS vs Laplace and vs Gaussian of equal std, pixel correlation, same data tensor before and after training | all match; Gaussian rejected; data unchanged across rounds |

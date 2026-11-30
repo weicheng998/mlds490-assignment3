@@ -1,5 +1,5 @@
 # raw data and large files are not committed
-data/
+/data/
 checkpoints/
 *.pt
 *.npy

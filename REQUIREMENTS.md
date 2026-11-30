@@ -72,9 +72,14 @@ Implementation 5 · Plots + discussion 10 · **Edge cases and tests 75** · Repo
 All items above are covered. Where each one is answered:
 - A1–A3 every part: report Sections 3 (Part 1.1), 4 (Part 1.2), 5 (Part 2), each with edge-case table and validation subsection; Section 2.3 general edge cases. A4 non-standard plots: first-10-rounds cosine/loss trace + per-client scatter (Part 1.1), Ray actor timeline (Part 1.2), privacy–utility frontier + averaging attack (Part 2). A5: README tables + report overview. A6: overview table of all tests with prediction/measurement/verdict. A7: Section 6.
 - B1–B2: report front page and "How to run"; B3 all figures labelled with captions; B4 all questions answered; B5 public repo, data/checkpoints git-ignored, no credentials.
-- C3 Section 1.1 (+ figure); C4 Section 3.2 main curves; C5 C=0.1 main; C6 Section 3.1 grid; C7 test acc 0.8183 ± 0.0054; C8 784-128-62 stated; C9 only fedl/evaluate.py opens test; C10 per-client tensors, actors get only own refs.
+- C3 Section 1.1 (+ figure); C4 Section 3.2 main curves; C5 C=0.1 main; C6 Section 3.1 grid; C7 test acc 0.8183 ± 0.0054; C8 784-128-62 stated; C9 selection uses val only; training no longer opens the test file (loader fixed 2026-11-30); C10 per-client tensors, actors get only own refs.
 - D1–D7 Section 4; D6 curves + test 0.8183.
 - E1–E5 Section 5.3–5.4; E4 figure p3_dp_acc_vs_b; E5 choice b = 0.1 with honest caveat.
 - G1–G14: CUDA check in fedl/common.py (fired correctly once when a launch lost CUDA_VISIBLE_DEVICES); weights asserted; global-model metrics; seeds; GD equivalence 3.9e-16; Ray bit-identical; b = 0 bit-identical; Laplace stats; noise once; clip measured; C*K tolerance; bounds; IID/non-IID; majority 5.6%; trace; eps table; duplicates; README; report style.
+
+Correction (2026-11-30): the boxes above were first ticked in bulk on 2026-11-29. On 2026-11-30 the built PDF and a fresh
+clone were read against the list. Problems found and fixed: B2 (commands cut off at the page edge, missing steps), B5
+(results/data/stats.json was git-ignored by mistake), C9 (loader opened the test file), and several sentences that did not
+match the numbers (duplicate leak, clipping, upper bound, predictions not recorded in advance).
 
 Known limitations (also in the report): lr tuned before E (lr 1.0 slightly better on val at E = 1); DP lr at b >= 1.5 at the grid edge; perturbed-val lr choice hurts clean accuracy at b >= 0.3; 2 seeds for partition/controls/fresh-noise.

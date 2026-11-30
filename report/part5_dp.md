@@ -17,8 +17,7 @@ the guarantees would add up (basic composition): with $C=0.1$ and 1000 rounds a 
 the ε would be about 100 times larger. Section 5.5 measures this with an attack.
 
 **Decision 2: no clipping of $X'$ to [0, 1].** The background is exactly 1.0, so clipping removes all positive
-noise there: a background pixel becomes $\min(1+\varepsilon,1)$, whose mean is $1-b/2$, and an ink pixel at 0 gets
-mean $+b/2$. So clipping shrinks the contrast between ink and background by $b$ and biases every pixel, while the
+noise there: a background pixel becomes $\min(1+\varepsilon,1)$, whose mean is $1-b/2$, and an ink pixel at 0 gets mean $+b/2$ (for small $b$; Section 5.5 has the exact formula for clipping on both sides). So clipping shrinks the contrast between ink and background by about $b$ and biases every pixel, while the
 unclipped $X'$ is unbiased ($\mathbb{E}[X']=X$). Clipping is post-processing, so it does not change the privacy
 guarantee either way; it is purely a question of accuracy. Inverting the image does not help here: after
 inversion the background is at 0 and gets the same bias with the opposite sign. I measured the bias and the effect on accuracy
@@ -48,8 +47,8 @@ everything depends on what we protect:
 | one user (~318 images) | ~318 · 784 | ~250,000/$b$ | ~2.5 million | ~250,000 |
 
 So the handout's mechanism gives a reasonable per-*pixel* guarantee for $b$ around 1, but for a whole image, which
-is what I would actually want to protect, ε is in the thousands even at $b=1$. In my understanding, a guarantee with
-ε that large says almost nothing. This is why I also measure privacy empirically, with an attack.
+is what I would actually want to protect, ε is 784 even at $b=1$ and in the thousands at $b=0.1$. In my understanding, a guarantee with
+ε that large says almost nothing. Also, the mechanism only perturbs the images: the labels are used as they are, so they get no protection at all. This is why I also measure privacy empirically, with an attack.
 
 ## Results (questions 1, 2, 3)
 
@@ -83,8 +82,8 @@ perturbed data {{dp|0.1|final_val|mean:.3f}} (curves above). **The test accuracy
 
 **Question 3: how the noise scale affects training and test accuracy.** I see three regimes.
 
-1. **$b\leq0.05$: no measurable cost.** Test accuracy stays at {{dp|0.05|test_final|mean:.3f}}–{{dp|0.01|test_final|mean:.3f}} (no noise: {{dp|0|test_final|mean:.3f}}). The noise is small compared with the ink/background difference of 1 (std {{validation|laplace|b|0.05|std:.3f}} at $b=0.05$).
-2. **$0.1\leq b\leq0.3$: test accuracy falls, while training accuracy goes *up* to 1.000.** This surprised me at first, but I had predicted it in a weaker form: with continuous noise in 784 dimensions, every noisy training image is unique and almost surely linearly separable from the others, so the network can memorise the training set through the noise itself. The right panel shows it: on the *clean* versions of the same training images, accuracy falls ({{dp|0.1|final_train_clean|mean:.3f}} at $b=0.1$, {{dp|0.2|final_train_clean|mean:.3f}} at $b=0.2$). So "training accuracy" stops measuring learning and starts measuring memorisation of noise. The gap between training and test accuracy is therefore not a sign of a bug, but of overfitting to the noise.
+1. **$b\leq0.05$: little or no cost when the lr is tuned.** Test accuracy stays at {{dp|0.05|test_final|mean:.3f}}–{{dp|0.01|test_final|mean:.3f}} (no noise: {{dp|0|test_final|mean:.3f}}). The noise is small compared with the ink/background difference of 1 (std {{validation|laplace|b|0.05|std:.3f}} at $b=0.05$). One caveat: these runs use lr 1.0 and the $b=0$ run uses lr 0.3, because I did not retune $b=0$. With lr fixed at 0.3 (seed 0 only) test accuracy does fall: {{dp_fixedlr|0.01|test_final:.3f}}, {{dp_fixedlr|0.03|test_final:.3f}}, {{dp_fixedlr|0.05|test_final:.3f}} and {{dp_fixedlr|0.1|test_final:.3f}} for $b$ = 0.01, 0.03, 0.05, 0.1. The higher lr also explains part of the higher training accuracy.
+2. **$0.1\leq b\leq0.2$: test accuracy falls, while training accuracy goes *up* to 1.000.** This surprised me at first. My explanation: with continuous noise in 784 dimensions, every noisy training image is unique and almost surely linearly separable from the others, so the network can memorise the training set through the noise itself. The right panel shows it: on the *clean* versions of the same training images, accuracy falls ({{dp|0.1|final_train_clean|mean:.3f}} at $b=0.1$, {{dp|0.2|final_train_clean|mean:.3f}} at $b=0.2$). So "training accuracy" stops measuring learning and starts measuring memorisation of noise. The gap between training and test accuracy is therefore not a sign of a bug, but of overfitting to the noise.
 3. **$b\geq0.3$: accuracy collapses**, to {{dp|1.0|test_final|mean:.3f}} at $b=1$ and {{dp|2.0|test_final|mean:.3f}} at $b=2$ — still well above the majority class (0.056), so even very noisy images carry some signal when averaged over many images. The jump in the *training* curve between $b=0.2$ and $0.3$ ({{dp|0.2|final_train|mean:.3f}} $\rightarrow$ {{dp|0.3|final_train|mean:.3f}}) is mostly caused by the learning rate changing from {{dp|0.2|lr}} to {{dp|0.3|lr}} (next subsection), not by the noise alone; I want to be clear about this because the plot alone suggests otherwise.
 
 Two more observations: (a) the model is better on clean test images than on perturbed ones (at $b=0.1$:
@@ -94,7 +93,7 @@ never seen. (b) The validation accuracy on perturbed data tracks the perturbed-t
 perturbed validation set is an unbiased estimate of performance on *noisy* data, but not of performance on clean data.
 
 **Which $b$ would I use? $b=0.1$.** My rule was: the largest $b$ whose accuracy on clean *validation* images is within about 3
-points of the no-noise model (I did not use the test accuracy to choose). At $b=0.1$ the clean val accuracy is
+points of the no-noise model (the rule uses no test data, but I must say that I set it after I had seen the whole table, including the test column, so it is not a blind choice; clean val data is also something a private client would not share). At $b=0.1$ the clean val accuracy is
 {{dp|0.1|final_val_clean|mean:.3f}} vs {{dp|0|final_val_clean|mean:.3f}}; the next value, $b=0.2$, loses about 9 points. The noise at $b=0.1$ is
 visible (std 0.14 per pixel), and it gives per-pixel ε = 10.
 **But I do not think $b=0.1$ protects the images much**, and I want to be honest about that. The formal per-image ε
@@ -107,7 +106,7 @@ view this is a limit of perturbing the inputs: every pixel of every image is rel
 
 ## Tuning under privacy: a validation finding
 
-The lr chosen on the perturbed val split is {{choices|dp_lr|0.1}} for $b\leq0.1$, but drops to {{choices|dp_lr|0.3}} for $b\geq0.3$.
+The lr chosen on the perturbed val split is {{choices|dp_lr|0.1}} for $b\leq0.1$, but drops to {{choices|dp_lr|0.3}} for $b=0.3$ to $1$ and 0.003 above.
 The *clean* val split (oracle, diagnostic only) would have chosen {{choices|dp_lr_cleanval_oracle|0.3}} at $b=0.3$ and
 {{choices|dp_lr_cleanval_oracle|0.5}} at $b=0.5$. With the oracle lr the test accuracy is {{dp_best|0.3|test_final|mean:.3f}} instead of
 {{dp|0.3|test_final|mean:.3f}} at $b=0.3$ (dashed line in the figure).
@@ -126,7 +125,7 @@ at $b=1$, and lr = 1 and 2 at $b=1.5$ and $b=2$. My code detects this and record
 
 ## Validation tests for Part 2
 
-**The noise has the right distribution** (`laplace`, all {{validation|laplace|b|0.3|n:,}} noise values of the training data at each $b$):
+**The noise has the right distribution** (`laplace`, moments: all {{validation|laplace|b|0.3|n:,}} noise values of the training data at each $b$; KS tests: a random 200,000 of them):
 
 | $b$ | mean | std (expected $\sqrt2 b$) | mean $\lvert\varepsilon\rvert$ (expected $b$) | excess kurtosis (expected 3) | KS vs Laplace: p | KS vs Gaussian of same std: p |
 |---|---|---|---|---|---|---|
@@ -135,7 +134,7 @@ at $b=1$, and lr = 1 and 2 at $b=1.5$ and $b=2$. My code detects this and record
 | 1.0 | {{validation|laplace|b|1.0|mean:.1e}} | {{validation|laplace|b|1.0|std:.4f}} ({{validation|laplace|b|1.0|std_expected:.4f}}) | {{validation|laplace|b|1.0|mean_abs:.4f}} | {{validation|laplace|b|1.0|excess_kurtosis:.3f}} | {{validation|laplace|b|1.0|ks_laplace_p:.2f}} | {{validation|laplace|b|1.0|ks_normal_p:.0e}} |
 
 The KS p-value is the same for every $b$ because I used the same seed, so the samples are the same numbers scaled by
-$b$ (Laplace is a scale family); I left it like this on purpose. The Gaussian with the same variance is
+$b$ (Laplace is a scale family). So the three rows are one independent KS test, not three. The Gaussian with the same variance is
 rejected, which shows the test can tell the two apart. Neighbouring pixels are uncorrelated
 ({{validation|laplace|b|0.3|neighbour_pixel_corr:.4f}}), different seeds give independent noise, the same seed gives identical noise, and the
 per-epoch sampler used in the "fresh noise" ablation has std {{validation|laplace|b|0.3|torch_sampler_std:.4f}} at $b=0.3$.
@@ -163,19 +162,19 @@ $X+\frac b2(e^{-X/b}-e^{-(1-X)/b})$:
 
 ![Left: clean test accuracy with and without clipping. Right: noise drawn once (main) vs fresh noise every local epoch.](../results/figures/p3_dp_ablations.png){width=92%}
 
-* **Clipping hurts at every $b$ I tried**: test accuracy {{dp_clip|0.1|test_final|mean:.3f}} vs {{dp|0.1|test_final|mean:.3f}} at $b=0.1$, {{dp_clip|0.3|test_final|mean:.3f}} vs {{dp|0.3|test_final|mean:.3f}} at $b=0.3$, {{dp_clip|1.0|test_final|mean:.3f}} vs {{dp|1.0|test_final|mean:.3f}} at $b=1$. I had expected it to help at large $b$, because clipping bounds the variance; it did not. One caveat: the lr was tuned for the unclipped data.
-* **Fresh noise every epoch is more accurate at small $b$** ({{dp_fresh|0.1|test_final|mean:.3f}} vs {{dp|0.1|test_final|mean:.3f}} at $b=0.1$), as I predicted: new noise each epoch acts like data augmentation and prevents memorising one fixed noise pattern. At $b=0.3$ and $1$ (small lr) there is no difference. The accuracy gain is not free (next paragraph).
+* **Clipping: worse on clean images, better on noisy images.** On the clean test set it is lower at every $b$ I tried: {{dp_clip|0.1|test_final|mean:.3f}} vs {{dp|0.1|test_final|mean:.3f}} at $b=0.1$, {{dp_clip|0.3|test_final|mean:.3f}} vs {{dp|0.3|test_final|mean:.3f}} at $b=0.3$, {{dp_clip|1.0|test_final|mean:.3f}} vs {{dp|1.0|test_final|mean:.3f}} at $b=1$. But on *perturbed* data it is higher at every $b$: perturbed-test accuracy {{dp_clip|0.1|test_noisy_final|mean:.3f}} vs {{dp|0.1|test_noisy_final|mean:.3f}} at $b=0.1$, {{dp_clip|0.3|test_noisy_final|mean:.3f}} vs {{dp|0.3|test_noisy_final|mean:.3f}} at $b=0.3$, {{dp_clip|1.0|test_noisy_final|mean:.3f}} vs {{dp|1.0|test_noisy_final|mean:.3f}} at $b=1$ (the test copy is clipped too). So a private client that can only look at its noisy val data would choose clipping. I kept "no clipping" because the handout defines $X'=X+\varepsilon$ and scores the clean test set. Two caveats: the lr was tuned for the unclipped data only, and a model trained on clipped noisy images has a biased background, so clean images are further from what it saw. I would not say that clipping is worse in general.
+* **Fresh noise every epoch is more accurate at small $b$** ({{dp_fresh|0.1|test_final|mean:.3f}} vs {{dp|0.1|test_final|mean:.3f}} at $b=0.1$; 2 seeds), as I expected: new noise each epoch acts like data augmentation and prevents memorising one fixed noise pattern. At $b=0.3$ and $1$ (small lr) there is no difference. The accuracy gain is not free (next paragraph).
 
 **An empirical privacy test** (`reid_attack`, non-standard). A strong attacker knows all {{validation|reid_attack|n_pool:,}} clean training
 images and sees one noisy image $X'$; it guesses the source image as the nearest clean image in L1 distance (for
 Laplace noise this is the maximum-likelihood guess). Chance is 1/{{validation|reid_attack|n_pool:,}}. Success rate over 1,000 queries:
-{{validation|reid_attack|b|0:.3f}} at $b=0$ (not 1.000 because of the exact duplicates), {{validation|reid_attack|b|0.1:.3f}} at $b=0.1$, {{validation|reid_attack|b|0.3:.3f}} at $b=0.3$,
+{{validation|reid_attack|b|0:.3f}} at $b=0$ (not 1.000, I think because of the exact duplicates), {{validation|reid_attack|b|0.1:.3f}} at $b=0.1$, {{validation|reid_attack|b|0.3:.3f}} at $b=0.3$,
 {{validation|reid_attack|b|0.5:.3f}} at $b=0.5$, {{validation|reid_attack|b|1.0:.3f}} at $b=1$, {{validation|reid_attack|b|2.0:.3f}} at $b=2$.
 
 ![Left: privacy–utility frontier — attack success vs clean test accuracy for every $b$ (main runs). Right: attack success when the attacker can average $k$ independent noisy copies of the same image ($b=2$), and the prediction "one copy with noise $b/\sqrt{k}$".](../results/figures/p3_privacy.png){width=95%}
 
 The right panel is the quantitative reason for Decision 1. If a client released a fresh noisy copy every epoch, an
-attacker who sees $k$ of them can average them, which (by my prediction) works like one copy with noise $b/\sqrt k$. At
+attacker who sees $k$ of them can average them, which (if the noise std is all that matters) works like one copy with noise $b/\sqrt k$. At
 $b=2$, one copy is identified {{validation|reid_attack|k|1:.1%}} of the time, 10 copies {{validation|reid_attack|k|10:.1%}}, and 50 copies
 {{validation|reid_attack|k|50:.1%}}. So averaging helps the attacker a lot, which is the composition effect measured
 instead of derived. **But my quantitative prediction was wrong:** the attack improves more slowly than "one copy

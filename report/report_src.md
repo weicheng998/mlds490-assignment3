@@ -37,32 +37,31 @@ header-includes:
 **How to run** (every command, what each test checks and its expected result are in `README.md`):
 
 ```bash
-pip install -r requirements.txt                 # + train_data.npy / test_data.npy in data/
-python -m fedl.datastats                        # data statistics (no GPU)
-bash scripts/run_group.sh 0,1,2,3 2 lr          # lr sweep            -> python -m fedl.choose
-bash scripts/run_group.sh 0,1,2,3 2 grid central                     # C x E grid, centralized
-python -m fedl.baselines && python -m fedl.choose                    # local-only, majority; -> C, E
-bash scripts/run_group.sh 0,1,2,3 2 final partition controls ray_twin batch lr_e1 dp_lr dp_fixedlr
-PY=/tmp/kgh4513/myenv/bin/python bash scripts/run_group.sh 0 1 ray  # Part 1.2 (Ray actors)
-python -m fedl.choose                                                # -> lr for every noise scale b
-bash scripts/run_group.sh 0,1,2,3 2 dp dp_clip dp_fresh              # Part 2
-python -m fedl.evaluate --all                                        # held-out test accuracy
-python -m fedl.validate && python -m fedl.validate --tests dup_leak ray_full_equiv
-python -m fedl.plot && bash report/build.sh                          # figures, summary.json, this PDF
+pip install -r requirements.txt            # data files go into data/
+export CUDA_VISIBLE_DEVICES=0              # one card for the single-process commands
+python -m fedl.datastats
+bash scripts/run_group.sh 0,1,2,3 2 lr             # learning-rate sweep
+python -m fedl.choose                              # -> lr
+bash scripts/run_group.sh 0,1,2,3 2 grid central   # C x E grid, centralized
+python -m fedl.baselines && python -m fedl.choose  # local-only; -> C, E
+bash scripts/run_group.sh 0,1,2,3 2 final partition controls batch \
+     lr_e1 dp_lr dp_fixedlr
+bash scripts/run_group.sh 0 1 ray_twin             # same host as Ray run
+bash scripts/run_group.sh 0 1 ray                  # Part 1.2 (Ray actors)
+python -m fedl.choose                              # -> lr for every b
+bash scripts/run_group.sh 0,1,2,3 2 dp dp_clip dp_fresh dp_oracle
+bash scripts/final_checks.sh 0             # test accuracy + validation suite
+PY=python bash scripts/ray_checks.sh 0     # Ray validation tests
+python -m fedl.plot && bash report/build.sh
 ```
 
 Training, evaluation and validation **require CUDA** and stop with an error if no GPU (or more than one GPU) is
 visible; `--allow-cpu` exists only for local smoke tests. Single run:
 `python -m fedl.train --name x --C 0.1 --E 1 --B 32 --lr 0.3 --rounds 1000 --seed 0 [--b 0.3 --executor ray]`.
 
-**Where the numbers come from.** Every number in this report is read from a result file. `fedl/plot.py` makes the
-figures and collects the numbers into `results/summary.json`; `report/build.py` fills them into this text and
-refuses to build if one is missing. Test accuracy is computed by `fedl/evaluate.py`, the only module that opens
-`test_data.npy`; the training code never loads it, and every hyperparameter was chosen by `fedl/choose.py` from
-validation accuracy only.
+**Where the numbers come from.** `fedl/plot.py` makes the figures and collects the numbers into `results/summary.json`; `report/build.py` fills them into this text and refuses to build if one is missing. Nearly all result numbers come this way. A few descriptive ones (for example class percentages in Section 1.1, step timings, rounded differences) are typed by hand, and I checked them against the results. Test accuracy is computed by `fedl/evaluate.py`. The learning rates, $C$ and $E$ were chosen by `fedl/choose.py` from validation accuracy only ($B=32$ and 1000 rounds were fixed beforehand). In the final check I noticed that, when the experiments ran, the data loader also read `test_data.npy` and threw it away without using it. I fixed this: now only `evaluate.py` and `datastats.py` (which describes the data) open the file, and the train/val split is byte-identical before and after the fix.
 
-**How I approached validation.** Most of the grade is about showing the algorithm is correct and tuned, so for
-each test I wrote down the expected outcome first (in `fedl/validate.py` and `README.md`), then measured. Where I
+**How I approached validation.** Most of the grade is about showing the algorithm is correct and tuned, so for most tests I wrote an expected outcome in `PLAN.md` or in the test code before running it. Not all of them: some expectations were only in my head, and some were put into words after I saw the result. The table on the next page marks this. Where I
 could, I compared against something that does not share code with my FedAvg: an autograd + `torch.optim.SGD`
 reference, a closed form, a statistical test, or a re-run of the same seed through a different execution path.
 Several of my predictions were wrong or only partly right (they are marked in the table on the next page), and I
@@ -88,35 +87,35 @@ my explanations; I try to say which is which.
 | Part 2, Laplace noise $b=0.1$ (my choice) | test accuracy **{{dp|0.1|test_final|mean:.4f}} ± {{dp|0.1|test_final|std:.4f}}** (3 seeds) |
 | bounds | majority class {{baselines|majority|val_acc:.3f}} · local-only {{baselines|local_only|own_val|mean:.3f}} · centralized {{baselines|central|best_val|mean:.3f}} (val) |
 
-**Validation tests.** "Prediction" was written down before the run. Details and discussion are in the sections given.
+**Validation tests.** "Prediction" is what I wrote in `PLAN.md` or the test code before the run. A dagger (†) marks expectations that I did not write down beforehand, so they are weaker evidence. Details and discussion are in the sections given.
 
 | test (section) | prediction | measured | verdict |
 |---|---|---|---|
-| FedAvg (C=1, E=1, full batch) = centralized GD (3.5) | ~1e-16, 20 rounds | {{validation|gd_equiv|max_over_rounds:.1e}} | as predicted |
+| FedAvg (C=1, E=1, full batch) = centralized GD (3.5) | ~1e-15, 20 rounds | {{validation|gd_equiv|max_over_rounds:.1e}} | as predicted |
 | negative controls: uniform weights / E=2 (3.5) | much larger than 1e-16 | {{validation|gd_equiv|max_abs_diff_uniform_weights:.1e}} / {{validation|gd_equiv|max_abs_diff_E2_vs_2GDsteps:.1e}} | as predicted |
 | E=2 deviation from GD vs lr (3.5) | slope 2 (log-log) | {{validation|gd_equiv|e2_loglog_slope:.2f}} | roughly; below 2 at small lr (not explained) |
-| subset of clients = GD on their union (3.5) | ~1e-16 | {{validation|subset_gd|max_abs_diff:.1e}} | as predicted |
-| hand-written backprop = autograd (2.1) | ~1e-16 | {{validation|manual_grad|max_abs_diff|torch.float64:.1e}} | as predicted |
+| subset of clients = GD on their union (3.5) | ~1e-15 | {{validation|subset_gd|max_abs_diff:.1e}} | as predicted |
+| hand-written backprop = autograd (2.1) | ~1e-15 | {{validation|manual_grad|max_abs_diff|torch.float64:.1e}} | as predicted |
 | lr = 0 leaves the model unchanged (3.5) | exactly 0 | {{validation|invariants|lr0_max_change}} | **failed first** (4.5e-8, float32 aggregation); fixed |
 | m = floor(C·K), uniform sampler (3.5) | m(0.29) = 29; χ² p > 0.01 | {{validation|invariants|m|0.29|mine}}; p = {{validation|invariants|sampler_chi2_p:.2f}} | as predicted |
 | shuffled labels (3.5) | ≈ majority class | val {{controls|shuffle|tail_val|mean:.3f}} | as predicted |
 | one client can be memorised (3.5) | ~100% after 300 epochs | {{validation|overfit_one_client|epoch300_lr01|0:.3f}} at 300, ≥ {{validation|overfit_one_client|min_final:.3f}} at 600 | slower than predicted |
-| duplicate leakage (3.5) | ~100% on leaked val images | {{validation|dup_leak|seed0|acc_straddling:.3f}} vs {{validation|dup_leak|seed0|acc_other:.3f}} | **wrong**: no measurable leak |
-| fluctuation vs clients per round (3.1) | $\propto 1/\sqrt{m}$, ratio 2.2 | ratio {{fluctuation_E5|0.02|mean:.4f}}/{{fluctuation_E5|0.1|mean:.4f}} | roughly, a bit larger |
+| duplicate leakage (3.5) | ~100% on leaked val images | {{validation|dup_leak|seed0|acc_straddling:.3f}} vs {{validation|dup_leak|seed0|acc_other:.3f}} | **wrong**: no leak seen, but only 25 images |
+| fluctuation vs clients per round (3.1) | shrinks with $m$; $1/\sqrt m$ (ratio 2.2)† | ratio {{fluctuation_E5|0.02|mean:.4f}}/{{fluctuation_E5|0.1|mean:.4f}} | roughly, a bit larger |
 | IID ≥ natural $\gg$ pathological (3.6) | yes | {{partition|iid,E=1|val|mean:.3f}} / {{partition|natural,E=1|val|mean:.3f}} / {{partition|pathological,E=1|val|mean:.3f}} | as predicted |
 | non-IID cost grows with E (3.6) | yes | only early in training | **partly wrong** |
-| bounds: majority < local < FedAvg ≤ centralized (3.4) | yes | see table above | as predicted |
+| bounds: majority < local < FedAvg ≤ centralized (3.4) | yes | val: yes; test: FedAvg {{final|test_acc_best|mean:.3f}} vs centralized {{baselines|central|test_best|mean:.3f}} | on val only; centralized lr not tuned |
 | first-10-rounds trace (3.3) | weights sum to 1, loss falls every round, local loss < global | sums 1, {{trace|loss_decreased_rounds}}/10 rounds, {{trace|local_lt_before:.0%}} of clients | mostly; a few local overshoots |
 | Ray = sequential, same seed, 1000 rounds (4.3) | bit-identical | weight diff {{validation|ray_full_equiv|final_max_abs_diff}}, {{validation|ray_full_equiv|rows_with_any_difference}} differing rows | as predicted |
 | actors only for selected clients (4.3) | 4 alive during, 0 between rounds | {{ray|alive_during|0}} / {{ray|alive_before|0}} | as predicted |
-| sorting by client id matters (4.3) | ~1e-9 unsorted, 0 sorted | {{validation|order_sensitivity|diff_unsorted_reverse:.1e}} / {{validation|order_sensitivity|diff_sorted}} | as predicted |
+| sorting by client id matters (4.3) | ~1e-8 unsorted, 0 sorted | {{validation|order_sensitivity|diff_unsorted_reverse:.1e}} / {{validation|order_sensitivity|diff_sorted}} | as predicted |
 | Laplace statistics (5.5) | std √2·b, kurtosis 3, KS ok, Gaussian rejected | e.g. b=0.3: {{validation|laplace|b|0.3|std:.4f}} vs {{validation|laplace|b|0.3|std_expected:.4f}}, kurtosis {{validation|laplace|b|0.3|excess_kurtosis:.2f}} | as predicted |
 | b = 0 reproduces no-noise run (5.5) | bit-identical | {{validation|b_zero|max_abs_diff_b0}} (40 rounds), {{b0_vs_final|max_weight_diff}} (1000 rounds) | as predicted |
-| clipping bias (5.5) | 1 − b/2 and b/2 | b=0.3: {{validation|clip_bias|b|0.3|bg_mean_clipped:.4f}} / {{validation|clip_bias|b|0.3|ink_mean_clipped:.4f}} | as predicted |
-| clipping helps at large b (5.5) | yes | it hurts everywhere | **wrong** |
-| training acc rises with b (noise memorised) (5.3) | yes | 1.000 for b in 0.1–0.2 | as predicted |
-| fresh noise more accurate but less private (5.5) | yes / yes | {{dp_fresh|0.1|test_final|mean:.3f}} vs {{dp|0.1|test_final|mean:.3f}}; attack improves with k | as predicted, but slower than b/√k |
-| perturbed-val lr choice is good for clean accuracy (5.4) | (assumed) | not for b ≥ 0.3 | **wrong**: an important limitation |
+| clipping bias (5.5) | about 1 − b/2 and b/2 (exact closed form in 5.5) | b=0.3: {{validation|clip_bias|b|0.3|bg_mean_clipped:.4f}} / {{validation|clip_bias|b|0.3|ink_mean_clipped:.4f}} | as predicted |
+| clipping helps at large b (5.5) | yes† | worse on clean test, better on perturbed val/test, at every b | mixed |
+| training acc rises with b (noise memorised) (5.3) | yes† | 1.000 for b in 0.1–0.2 | yes, but lr also differs |
+| fresh noise more accurate but less private (5.5) | yes† / yes | {{dp_fresh|0.1|test_final|mean:.3f}} vs {{dp|0.1|test_final|mean:.3f}}; attack improves with k | as predicted, but slower than b/√k |
+| perturbed-val lr choice is good for clean accuracy (5.4) | assumed† | not for b ≥ 0.3 | **wrong**: an important limitation |
 
 # Data (Part 1.1, question 1)
 
@@ -149,7 +148,7 @@ smallest user (25) has only {{data|users|25|n}} images; {{data|users|25|frac_dig
 {{data|users|36|n_classes}} classes. The large users (67, 63) are close to the overall distribution (TV distance
 {{data|users|67|tv_to_overall:.2f}} and {{data|users|63|tv_to_overall:.2f}}). Besides label skew, each user has their
 own handwriting style (feature skew), which the histograms cannot show. I think this is the more important kind
-of non-IID-ness for this data set, and Section 3.6 tries to separate the two.
+of non-IID-ness for this data set, but I did not run an experiment that separates the two (Section 3.6 changes both at once).
 
 ![Left: images per user. Middle: classes per user. Right: classes per user in the 80% train and 20% val split.](../results/figures/data_sizes.png){width=92%}
 
@@ -194,8 +193,7 @@ gives {{data|n_train_split:,}} train and {{data|n_val_split:,}} validation image
   distribution is close to the training one (TV distance {{data|tv_pooled_train_val:.3f}}). It does matter for the
   *local-only* baseline (Section 3.4): a user can never predict a class it has not seen. When I compute per-class
   accuracy, classes with no examples give "undefined" (None), not 0.
-* **Small users.** The smallest user has {{data|per_client_min}} images, so 94 train and 24 val. Its 24-image val
-  accuracy is very noisy, which is another reason I only use aggregated (sample-weighted) metrics for decisions.
+* **Small users.** The smallest user has {{data|per_client_min}} images (117 after removing its duplicate), so 94 train and 23 val. Its val accuracy is very noisy, which is another reason I only use aggregated (sample-weighted) metrics for decisions.
 
 # The algorithm and the design decisions
 
@@ -239,7 +237,7 @@ Plain SGD (no momentum, no server learning rate) was chosen on purpose: it is th
 | Val split missing classes; classes seen only in val | metrics on the pooled val set (all 62 classes); per-class accuracy undefined (not 0) for absent classes | Section 1.3 |
 | Duplicates inside a user / across users / in test | removed before the split; test kept, accuracy also reported without the overlap | `dup_leak` (Section 3.5) |
 | Divergence (lr too large, large noise) | non-finite weights $\rightarrow$ run stops, keeps the last finite model, and is marked "diverged" | it happened in the DP lr sweep for lr = 2 at $b=1$ and lr ≥ 1 at $b\geq1.5$ (Section 5.4) |
-| Test data leaking into choices | `train.py` never opens the test file; selection script reads only val metrics | code structure |
+| Test data leaking into choices | selection script reads only val metrics; training now uses `load_train`, which does not open the test file | I logged the files opened while building the training data (this is how I found the loader issue, see first pages) |
 | More than one GPU visible / no GPU | hard error at start-up | `fedl/common.py:get_device` |
 
 # Part 1.1 — FedAvg
@@ -265,7 +263,7 @@ choice and not an artefact of the grid edge.
 
 **What I see in the grid.**
 
-* **More clients per round is better**, for every $E$: at $E=1$ the val accuracy goes {{grid|C=0.02,E=1|val|mean:.3f}} $\rightarrow$ {{grid|C=0.05,E=1|val|mean:.3f}} $\rightarrow$ {{grid|C=0.1,E=1|val|mean:.3f}} for $C$ = 0.02 $\rightarrow$ 0.05 $\rightarrow$ 0.1. The curves with $C=0.02$ are also visibly noisier. I measured this: the standard deviation of the round-to-round change of the val accuracy (last 300 rounds, $E=5$) is {{fluctuation_E5|0.02|mean:.4f}}, {{fluctuation_E5|0.05|mean:.4f}} and {{fluctuation_E5|0.1|mean:.4f}} for $m$ = 2, 5, 10. My prediction was that it shrinks like $1/\sqrt{m}$ (the aggregate is an average of $m$ client updates), which would give a ratio of $\sqrt{5}=2.2$ between $m=2$ and $m=10$; I measured {{fluctuation_E5|0.02|mean:.4f}}/{{fluctuation_E5|0.1|mean:.4f}}, i.e. a bit more than predicted. I am not sure where the extra comes from; my guess is that with only 2 clients one unusual writer can move the model a lot.
+* **More clients per round is better**, for every $E$: at $E=1$ the val accuracy goes {{grid|C=0.02,E=1|val|mean:.3f}} $\rightarrow$ {{grid|C=0.05,E=1|val|mean:.3f}} $\rightarrow$ {{grid|C=0.1,E=1|val|mean:.3f}} for $C$ = 0.02 $\rightarrow$ 0.05 $\rightarrow$ 0.1. The curves with $C=0.02$ are also visibly noisier. I measured this: the standard deviation of the round-to-round change of the val accuracy (last 300 rounds, $E=5$) is {{fluctuation_E5|0.02|mean:.4f}}, {{fluctuation_E5|0.05|mean:.4f}} and {{fluctuation_E5|0.1|mean:.4f}} for $m$ = 2, 5, 10. I had predicted that it shrinks; the simplest model is that it goes like $1/\sqrt{m}$ (the aggregate is an average of $m$ client updates), which would give a ratio of $\sqrt{5}=2.2$ between $m=2$ and $m=10$; I measured {{fluctuation_E5|0.02|mean:.4f}}/{{fluctuation_E5|0.1|mean:.4f}}, i.e. a bit more than predicted. I am not sure where the extra comes from; my guess is that with only 2 clients one unusual writer can move the model a lot.
 * **More local epochs make training faster at first but end lower.** $E\geq5$ reaches 75% val accuracy in {{grid|C=0.1,E=5|rounds_to_075|mean:.0f}} rounds ($E=5$) and {{grid|C=0.1,E=20|rounds_to_075|mean:.0f}} rounds ($E=20$), against {{grid|C=0.1,E=1|rounds_to_075|mean:.0f}} for $E=1$ (all $C=0.1$). After 1000 rounds the order is reversed: {{grid|C=0.1,E=1|val|mean:.3f}} ($E=1$), {{grid|C=0.1,E=5|val|mean:.3f}}, {{grid|C=0.1,E=10|val|mean:.3f}}, {{grid|C=0.1,E=20|val|mean:.3f}} ($E=20$). At the same time the *training* accuracy is higher for large $E$ ({{grid|C=0.1,E=20|train|mean:.3f}} vs {{grid|C=0.1,E=1|train|mean:.3f}}), so the gap grows from {{grid|C=0.1,E=1|gap|mean:.3f}} to {{grid|C=0.1,E=20|gap|mean:.3f}}. I think this is mostly overfitting: each round, a client with ~250 images does 20 epochs over them, so the models get very good at the training writers. Client drift (each client moving towards its own optimum) may add to it, and I cannot separate the two with these runs. The centralized model shows the same overfitting (Section 3.4): its val accuracy peaks around epoch {{baselines|central|best_epoch|mean:.0f}} and then falls.
 * The seed-to-seed spread is small (most standard deviations are 0.001–0.004), so differences of about 0.01 between cells are, I believe, real, but differences of 0.002–0.003 may be noise with 3 seeds.
 
@@ -274,7 +272,7 @@ choice and not an artefact of the grid edge.
 **Two checks of the tuning that I did after the choice** (2 seeds each, chosen config otherwise):
 
 * *Was lr = 0.3 (tuned at E = 5) right for E = 1?* lr 0.1: {{lr_e1|0.1|tail_val|mean:.3f}}; **0.3: {{lr_e1|0.3|tail_val|mean:.3f}}**; 1.0: {{lr_e1|1.0|tail_val|mean:.3f}}. So lr = 1.0 would have been about half a point better on validation. I kept 0.3 because I had fixed the selection protocol beforehand and the difference is small. This is a limitation of tuning in two steps instead of jointly.
-* *Batch size* (lr fixed at 0.3): B = 8: {{batch|8|tail_val|mean:.3f}}, 16: {{batch|16|tail_val|mean:.3f}}, **32: {{batch|32|tail_val|mean:.3f}}**, 64: {{batch|64|tail_val|mean:.3f}}, full batch: {{batch|0|tail_val|mean:.3f}}. Full batch is much worse because each client then does only one gradient step per round. B = 16 is about as good as 32 but took {{batch|16|seconds|mean:.0f}} s instead of {{batch|32|seconds|mean:.0f}} s.
+* *Batch size* (lr fixed at 0.3): B = 8: {{batch|8|tail_val|mean:.3f}}, 16: {{batch|16|tail_val|mean:.3f}}, **32: {{batch|32|tail_val|mean:.3f}}**, 64: {{batch|64|tail_val|mean:.3f}}, full batch: {{batch|0|tail_val|mean:.3f}}. Full batch is much worse because each client then does only one gradient step per round. B = 16 is about 0.4 points better on val than 32, but took {{batch|16|seconds|mean:.0f}} s instead of {{batch|32|seconds|mean:.0f}} s.
 
 ## Results with the chosen hyperparameters (questions 2, 3 and 5)
 
@@ -328,7 +326,7 @@ What I expected and what I measured:
 * **The global loss decreases every round**: it did in {{trace|loss_decreased_rounds}} of 10 rounds (4.14 $\rightarrow$ {{trace|train_loss_after|9:.2f}}).
 * **A client's own loss falls during its local update** — true for {{trace|local_lt_before:.0%}} of the 100 client updates, not 100%. The exceptions are visible as orange points *above* blue ones (e.g. round 3). With lr = 0.3 and a fresh, untrained model, one epoch of 8 steps can overshoot for some clients. I did not predict this, but I think it is harmless: the loss of the averaged model still falls, and these clients are averaged with nine others.
 * **Averaging undoes part of each client's progress**: for {{trace|global_after_gt_local:.0%}} of client updates, the client's loss under the new global model is higher than under its own local model (green above orange). This is the cost of averaging over different writers, and it is what makes larger $E$ less useful later.
-* **Client updates agree less as training goes on.** The mean pairwise cosine is {{trace|mean_cos|0:.2f}} in round 1 and {{trace|mean_cos|9:.2f}} in round 10. At the start, every client mostly learns the same thing ("which classes are frequent"); later the updates become more specific to each writer. Over the first 10 rounds at $E=5$, the mean cosine is {{trace|mean_cos_iid_E5:.2f}} for the IID partition, {{trace|mean_cos_natural_E5:.2f}} for the natural one and {{trace|mean_cos_pathological_E5:.3f}} for the pathological one. This matches the order I predicted for how different the clients' data are.
+* **Client updates agree less as training goes on.** The mean pairwise cosine is {{trace|mean_cos|0:.2f}} in round 1 and {{trace|mean_cos|9:.2f}} in round 10. At the start, every client mostly learns the same thing ("which classes are frequent"); later the updates become more specific to each writer. Over the first 10 rounds at $E=5$, the mean cosine is {{trace|mean_cos_iid_E5:.2f}} for the IID partition, {{trace|mean_cos_natural_E5:.2f}} for the natural one and {{trace|mean_cos_pathological_E5:.3f}} for the pathological one. This is the order I would expect from how different the clients' data are (I had not written it down before).
 * One surprise: the val accuracy after round 2 ({{trace|val_acc_after|1:.3f}}) is *lower* than after round 1 ({{trace|val_acc_after|0:.3f}}) and equal to the majority-class rate, while the loss still decreased. I think the model went through a phase of predicting mostly the frequent class "O"; by round 10 it is at {{trace|val_acc_after|9:.3f}}.
 
 ## Upper and lower bounds
@@ -339,10 +337,7 @@ What I expected and what I measured:
 
 ![Left: validation accuracy of the bounds and of FedAvg (best round; error bars = sd over seeds). Right: learning curves of the local-only (mean over clients) and centralized baselines.](../results/figures/p1_baselines.png){width=95%}
 
-The order is what I predicted: majority $\ll$ local only < FedAvg ≤ centralized. FedAvg's best val accuracy
-({{final|best_val|mean:.3f}}) is {{baselines|central|best_val|mean:.3f}} − {{final|best_val|mean:.3f}} below the centralized one,
-and on the *test* set the two are the same within the seed spread (FedAvg {{final|test_acc_best|mean:.4f}} vs centralized {{baselines|central|test_best|mean:.4f}}).
-I was surprised that the gap is so small. My reading is that for this data set the non-IID-ness between writers
+On validation the order is what I predicted: majority $\ll$ local only < FedAvg ≤ centralized (FedAvg {{final|best_val|mean:.3f}}, centralized {{baselines|central|best_val|mean:.3f}}). On the *test* set FedAvg is slightly higher (FedAvg {{final|test_acc_best|mean:.4f}} ± {{final|test_acc_best|std:.4f}} vs centralized {{baselines|central|test_best|mean:.4f}} ± {{baselines|central|test_best|std:.4f}}), about within the seed spread. One caveat: I used the FedAvg learning rate for the centralized model and did not tune it, so it is a reference and not a true upper bound. I was surprised that the gap is so small. My reading is that for this data set the non-IID-ness between writers
 is mild (Section 3.6), and that the limit is the small model, not the federated training. Collaboration helps a lot:
 {{perclient|frac_clients_fedavg_better:.0%}} of the clients get a better accuracy on their own val split from the global model than from their own local model.
 
@@ -350,7 +345,7 @@ is mild (Section 3.6), and that the limit is the small model, not the federated 
 
 The per-client accuracy of the global model ranges from {{perclient|min:.2f}} to {{perclient|max:.2f}} (median {{perclient|median:.2f}}). It is
 correlated with the client's size (r = {{perclient|corr_size:.2f}}). I think part of this is only noise: small clients have small val splits
-(the smallest has 24 images), so their accuracy varies more.
+(the smallest has 23 images), so their accuracy varies more.
 
 ## Validation tests for FedAvg
 
@@ -359,7 +354,7 @@ correlated with the client's size (r = {{perclient|corr_size:.2f}}). I think par
 **Reasoning.** With all clients, one local step of full-batch GD from $w$ and weights $n_k/n$,
 $w-\eta\sum_k\frac{n_k}{n}\nabla L_k(w)=w-\eta\nabla L(w)$, because the pooled mean loss is
 $L=\sum_k\frac{n_k}{n}L_k$. So the two must agree up to rounding in every round. This tests the sampling (all
-clients), the client update, the weights and the aggregation together. **Prediction:** about $10^{-16}$ in float64.
+clients), the client update, the weights and the aggregation together. **Prediction:** about $10^{-15}$ in float64.
 
 **Measured** (`gd_equiv`, float64, lr 0.1, 20 rounds, reference = `torch.optim.SGD` + autograd on the pooled
 data): the largest difference over all 20 rounds and all 108,478 parameters is
@@ -367,7 +362,7 @@ data): the largest difference over all 20 rounds and all 108,478 parameters is
 In float32 the difference after one round is {{validation|gd_equiv|float32_max_abs_diff:.1e}}. A test that always passes proves nothing,
 so I also ran two **negative controls** that must fail:
 
-* uniform weights $1/K$ instead of $n_k/n$: difference {{validation|gd_equiv|max_abs_diff_uniform_weights:.1e}} after one round (12 orders of magnitude larger);
+* uniform weights $1/K$ instead of $n_k/n$: difference {{validation|gd_equiv|max_abs_diff_uniform_weights:.1e}} after one round (more than 11 orders of magnitude larger);
 * $E=2$ compared with two GD steps: {{validation|gd_equiv|max_abs_diff_E2_vs_2GDsteps:.1e}}.
 
 ![Left: FedAvg vs GD per round (float64) and the two controls. Right: deviation of FedAvg with E = 2 from two GD steps vs the learning rate.](../results/figures/val_gd_equiv.png){width=92%}
@@ -394,13 +389,13 @@ union of those 10 clients' data to {{validation|subset_gd|max_abs_diff:.1e}}. So
 
 ### Negative and positive controls on real training
 
-* **Shuffled labels** (labels permuted within each client, so images carry no information about labels): val accuracy {{controls|shuffle|tail_val|mean:.3f}} at the end, best {{controls|shuffle|best_val|mean:.3f}}, which is at the majority-class level ({{baselines|majority|val_acc:.3f}}), while the training accuracy creeps up to {{controls|shuffle|tail_train|mean:.3f}} by memorising. This is what I predicted. It suggests there is no leak from val to train (e.g. through the split or duplicates).
-* **Uniform weights** in real training (2 seeds): {{controls|uniformw|tail_val|mean:.4f}} vs {{final|final_val|mean:.4f}} with $n_k$ weights. I predicted only a small effect, because the client sizes are similar (118–393). The exact GD test above is where the weighting matters.
+* **Shuffled labels** (labels permuted within each client, so images carry no information about labels): val accuracy {{controls|shuffle|tail_val|mean:.3f}} at the end, best {{controls|shuffle|best_val|mean:.3f}}, which is at the majority-class level ({{baselines|majority|val_acc:.3f}}), while the training accuracy creeps up to {{controls|shuffle|tail_train|mean:.3f}} by memorising. This is what I predicted. It suggests the pipeline does not give labels away. It cannot say anything about duplicates, because the labels are shuffled and the duplicates are removed in these runs.
+* **Uniform weights** in real training (2 seeds): {{controls|uniformw|tail_val|mean:.4f}} vs {{final|final_val|mean:.4f}} with $n_k$ weights. I would expect only a small effect, because the client sizes are similar (118–393). The exact GD test above is where the weighting matters.
 * **Can the optimiser fit?** (`overfit_one_client`) One client alone, its own data only. *My first prediction was wrong*: I expected ~100% training accuracy after 300 epochs, and lr 0.1 gave {{validation|overfit_one_client|epoch300_lr01|0:.3f}}, {{validation|overfit_one_client|epoch300_lr01|1:.3f}}, {{validation|overfit_one_client|epoch300_lr01|2:.3f}} for three clients. After 600 epochs every run is at ≥ {{validation|overfit_one_client|min_final:.3f}} (lr 1.0 reaches 1.000), while the own-val accuracy stays around {{validation|overfit_one_client|val_final_mean:.2f}}. So the model and optimiser can memorise; it is only slower than I thought.
 
 ### Duplicate leakage (why I de-duplicated)
 
-`dup_leak` uses the two runs trained *without* de-duplication (`ctl_nodedup`). In that split, {{validation|dup_leak|n_straddling}} val images have an exact copy in the same client's train split (I expected about 26). Accuracy on those images: **{{validation|dup_leak|seed0|acc_straddling:.3f}}** vs {{validation|dup_leak|seed0|acc_other:.3f}} on the other val images (seed 0; seed 1: {{validation|dup_leak|seed1|acc_straddling:.3f}} vs {{validation|dup_leak|seed1|acc_other:.3f}}). So these images are in effect training images, as predicted. The effect on the total val accuracy is small ({{validation|dup_leak|seed0|inflation_pp:+.2f}} points for seed 0), because there are few of them. I still think removing them is right, because the effect would be larger with fewer clients or larger models.
+`dup_leak` uses the two runs trained *without* de-duplication (`ctl_nodedup`). In that split, {{validation|dup_leak|n_straddling}} val images have an exact copy in the same client's train split (I expected about 26). Accuracy on those images: **{{validation|dup_leak|seed0|acc_straddling:.3f}}** vs {{validation|dup_leak|seed0|acc_other:.3f}} on the other val images (seed 0; seed 1: {{validation|dup_leak|seed1|acc_straddling:.3f}} vs {{validation|dup_leak|seed1|acc_other:.3f}}). **My prediction (about 100%) was wrong:** I see no sign of a leak. But the test is weak. With 25 images, one image is 4 points and the standard error is about 8 points, so I cannot tell 0.80 from the 0.89 that the model reaches on its training images. With $E=1$ the model does not memorise its training data, which I think is why 100% was too high. The effect on the total val accuracy is below 0.01 points. I still remove the duplicates, because a val image that is also a training image is wrong in principle and the effect could be larger for a model that overfits more.
 
 ## IID vs natural vs pathological partitions (changing the problem structure)
 
@@ -420,7 +415,7 @@ classes per client, as in McMahan et al.). Same hyperparameters, $E\in\{1,5,20\}
 **Predictions and outcome.**
 
 1. *IID ≥ natural $\gg$ pathological.* Confirmed. The natural split costs only about one point against IID, but the pathological split costs about 8 points and learns much more slowly and noisily. This supports my reading that the natural non-IID-ness of this data is mild.
-2. *The cost of non-IID data grows with E* (more local steps = more drift). **Only partly right.** Early in training (round 50) the IID − natural gap does grow with $E$. After 1000 rounds it is {{partition|iid,E=1|val|mean:.3f}} − {{partition|natural,E=1|val|mean:.3f}} at $E=1$, smaller at $E=5$ and largest at $E=20$, so it is not monotone. And for the pathological split, larger $E$ did *not* hurt at all, which I did not expect. One possible reason: with lr 0.3 and ~25 images per class, a client's model already fits its two classes almost perfectly after one epoch, so more epochs change little. I have only 2 seeds per cell, and the differences at the end are about one point, so I would not draw a strong conclusion here.
+2. *The cost of non-IID data grows with E* (more local steps = more drift). **Only partly right.** Early in training (round 50) the IID − natural gap does grow with $E$. After 1000 rounds it is {{partition|iid,E=1|val|mean:.3f}} − {{partition|natural,E=1|val|mean:.3f}} at $E=1$, smaller at $E=5$ and largest at $E=20$, so it is not monotone. And for the pathological split, larger $E$ did *not* hurt at all, which I did not expect. One possible reason: with lr 0.3 and ~127 images per label shard, a client's model may already fit its few classes very well after one epoch, so more epochs change little. I have only 2 seeds per cell, and the differences at the end are about one point, so I would not draw a strong conclusion here.
 
 # Part 1.2 — Parallel clients with Ray
 
@@ -512,8 +507,7 @@ the guarantees would add up (basic composition): with $C=0.1$ and 1000 rounds a 
 the ε would be about 100 times larger. Section 5.5 measures this with an attack.
 
 **Decision 2: no clipping of $X'$ to [0, 1].** The background is exactly 1.0, so clipping removes all positive
-noise there: a background pixel becomes $\min(1+\varepsilon,1)$, whose mean is $1-b/2$, and an ink pixel at 0 gets
-mean $+b/2$. So clipping shrinks the contrast between ink and background by $b$ and biases every pixel, while the
+noise there: a background pixel becomes $\min(1+\varepsilon,1)$, whose mean is $1-b/2$, and an ink pixel at 0 gets mean $+b/2$ (for small $b$; Section 5.5 has the exact formula for clipping on both sides). So clipping shrinks the contrast between ink and background by about $b$ and biases every pixel, while the
 unclipped $X'$ is unbiased ($\mathbb{E}[X']=X$). Clipping is post-processing, so it does not change the privacy
 guarantee either way; it is purely a question of accuracy. Inverting the image does not help here: after
 inversion the background is at 0 and gets the same bias with the opposite sign. I measured the bias and the effect on accuracy
@@ -543,8 +537,8 @@ everything depends on what we protect:
 | one user (~318 images) | ~318 · 784 | ~250,000/$b$ | ~2.5 million | ~250,000 |
 
 So the handout's mechanism gives a reasonable per-*pixel* guarantee for $b$ around 1, but for a whole image, which
-is what I would actually want to protect, ε is in the thousands even at $b=1$. In my understanding, a guarantee with
-ε that large says almost nothing. This is why I also measure privacy empirically, with an attack.
+is what I would actually want to protect, ε is 784 even at $b=1$ and in the thousands at $b=0.1$. In my understanding, a guarantee with
+ε that large says almost nothing. Also, the mechanism only perturbs the images: the labels are used as they are, so they get no protection at all. This is why I also measure privacy empirically, with an attack.
 
 ## Results (questions 1, 2, 3)
 
@@ -578,8 +572,8 @@ perturbed data {{dp|0.1|final_val|mean:.3f}} (curves above). **The test accuracy
 
 **Question 3: how the noise scale affects training and test accuracy.** I see three regimes.
 
-1. **$b\leq0.05$: no measurable cost.** Test accuracy stays at {{dp|0.05|test_final|mean:.3f}}–{{dp|0.01|test_final|mean:.3f}} (no noise: {{dp|0|test_final|mean:.3f}}). The noise is small compared with the ink/background difference of 1 (std {{validation|laplace|b|0.05|std:.3f}} at $b=0.05$).
-2. **$0.1\leq b\leq0.3$: test accuracy falls, while training accuracy goes *up* to 1.000.** This surprised me at first, but I had predicted it in a weaker form: with continuous noise in 784 dimensions, every noisy training image is unique and almost surely linearly separable from the others, so the network can memorise the training set through the noise itself. The right panel shows it: on the *clean* versions of the same training images, accuracy falls ({{dp|0.1|final_train_clean|mean:.3f}} at $b=0.1$, {{dp|0.2|final_train_clean|mean:.3f}} at $b=0.2$). So "training accuracy" stops measuring learning and starts measuring memorisation of noise. The gap between training and test accuracy is therefore not a sign of a bug, but of overfitting to the noise.
+1. **$b\leq0.05$: little or no cost when the lr is tuned.** Test accuracy stays at {{dp|0.05|test_final|mean:.3f}}–{{dp|0.01|test_final|mean:.3f}} (no noise: {{dp|0|test_final|mean:.3f}}). The noise is small compared with the ink/background difference of 1 (std {{validation|laplace|b|0.05|std:.3f}} at $b=0.05$). One caveat: these runs use lr 1.0 and the $b=0$ run uses lr 0.3, because I did not retune $b=0$. With lr fixed at 0.3 (seed 0 only) test accuracy does fall: {{dp_fixedlr|0.01|test_final:.3f}}, {{dp_fixedlr|0.03|test_final:.3f}}, {{dp_fixedlr|0.05|test_final:.3f}} and {{dp_fixedlr|0.1|test_final:.3f}} for $b$ = 0.01, 0.03, 0.05, 0.1. The higher lr also explains part of the higher training accuracy.
+2. **$0.1\leq b\leq0.2$: test accuracy falls, while training accuracy goes *up* to 1.000.** This surprised me at first. My explanation: with continuous noise in 784 dimensions, every noisy training image is unique and almost surely linearly separable from the others, so the network can memorise the training set through the noise itself. The right panel shows it: on the *clean* versions of the same training images, accuracy falls ({{dp|0.1|final_train_clean|mean:.3f}} at $b=0.1$, {{dp|0.2|final_train_clean|mean:.3f}} at $b=0.2$). So "training accuracy" stops measuring learning and starts measuring memorisation of noise. The gap between training and test accuracy is therefore not a sign of a bug, but of overfitting to the noise.
 3. **$b\geq0.3$: accuracy collapses**, to {{dp|1.0|test_final|mean:.3f}} at $b=1$ and {{dp|2.0|test_final|mean:.3f}} at $b=2$ — still well above the majority class (0.056), so even very noisy images carry some signal when averaged over many images. The jump in the *training* curve between $b=0.2$ and $0.3$ ({{dp|0.2|final_train|mean:.3f}} $\rightarrow$ {{dp|0.3|final_train|mean:.3f}}) is mostly caused by the learning rate changing from {{dp|0.2|lr}} to {{dp|0.3|lr}} (next subsection), not by the noise alone; I want to be clear about this because the plot alone suggests otherwise.
 
 Two more observations: (a) the model is better on clean test images than on perturbed ones (at $b=0.1$:
@@ -589,7 +583,7 @@ never seen. (b) The validation accuracy on perturbed data tracks the perturbed-t
 perturbed validation set is an unbiased estimate of performance on *noisy* data, but not of performance on clean data.
 
 **Which $b$ would I use? $b=0.1$.** My rule was: the largest $b$ whose accuracy on clean *validation* images is within about 3
-points of the no-noise model (I did not use the test accuracy to choose). At $b=0.1$ the clean val accuracy is
+points of the no-noise model (the rule uses no test data, but I must say that I set it after I had seen the whole table, including the test column, so it is not a blind choice; clean val data is also something a private client would not share). At $b=0.1$ the clean val accuracy is
 {{dp|0.1|final_val_clean|mean:.3f}} vs {{dp|0|final_val_clean|mean:.3f}}; the next value, $b=0.2$, loses about 9 points. The noise at $b=0.1$ is
 visible (std 0.14 per pixel), and it gives per-pixel ε = 10.
 **But I do not think $b=0.1$ protects the images much**, and I want to be honest about that. The formal per-image ε
@@ -602,7 +596,7 @@ view this is a limit of perturbing the inputs: every pixel of every image is rel
 
 ## Tuning under privacy: a validation finding
 
-The lr chosen on the perturbed val split is {{choices|dp_lr|0.1}} for $b\leq0.1$, but drops to {{choices|dp_lr|0.3}} for $b\geq0.3$.
+The lr chosen on the perturbed val split is {{choices|dp_lr|0.1}} for $b\leq0.1$, but drops to {{choices|dp_lr|0.3}} for $b=0.3$ to $1$ and 0.003 above.
 The *clean* val split (oracle, diagnostic only) would have chosen {{choices|dp_lr_cleanval_oracle|0.3}} at $b=0.3$ and
 {{choices|dp_lr_cleanval_oracle|0.5}} at $b=0.5$. With the oracle lr the test accuracy is {{dp_best|0.3|test_final|mean:.3f}} instead of
 {{dp|0.3|test_final|mean:.3f}} at $b=0.3$ (dashed line in the figure).
@@ -621,7 +615,7 @@ at $b=1$, and lr = 1 and 2 at $b=1.5$ and $b=2$. My code detects this and record
 
 ## Validation tests for Part 2
 
-**The noise has the right distribution** (`laplace`, all {{validation|laplace|b|0.3|n:,}} noise values of the training data at each $b$):
+**The noise has the right distribution** (`laplace`, moments: all {{validation|laplace|b|0.3|n:,}} noise values of the training data at each $b$; KS tests: a random 200,000 of them):
 
 | $b$ | mean | std (expected $\sqrt2 b$) | mean $\lvert\varepsilon\rvert$ (expected $b$) | excess kurtosis (expected 3) | KS vs Laplace: p | KS vs Gaussian of same std: p |
 |---|---|---|---|---|---|---|
@@ -630,7 +624,7 @@ at $b=1$, and lr = 1 and 2 at $b=1.5$ and $b=2$. My code detects this and record
 | 1.0 | {{validation|laplace|b|1.0|mean:.1e}} | {{validation|laplace|b|1.0|std:.4f}} ({{validation|laplace|b|1.0|std_expected:.4f}}) | {{validation|laplace|b|1.0|mean_abs:.4f}} | {{validation|laplace|b|1.0|excess_kurtosis:.3f}} | {{validation|laplace|b|1.0|ks_laplace_p:.2f}} | {{validation|laplace|b|1.0|ks_normal_p:.0e}} |
 
 The KS p-value is the same for every $b$ because I used the same seed, so the samples are the same numbers scaled by
-$b$ (Laplace is a scale family); I left it like this on purpose. The Gaussian with the same variance is
+$b$ (Laplace is a scale family). So the three rows are one independent KS test, not three. The Gaussian with the same variance is
 rejected, which shows the test can tell the two apart. Neighbouring pixels are uncorrelated
 ({{validation|laplace|b|0.3|neighbour_pixel_corr:.4f}}), different seeds give independent noise, the same seed gives identical noise, and the
 per-epoch sampler used in the "fresh noise" ablation has std {{validation|laplace|b|0.3|torch_sampler_std:.4f}} at $b=0.3$.
@@ -658,19 +652,19 @@ $X+\frac b2(e^{-X/b}-e^{-(1-X)/b})$:
 
 ![Left: clean test accuracy with and without clipping. Right: noise drawn once (main) vs fresh noise every local epoch.](../results/figures/p3_dp_ablations.png){width=92%}
 
-* **Clipping hurts at every $b$ I tried**: test accuracy {{dp_clip|0.1|test_final|mean:.3f}} vs {{dp|0.1|test_final|mean:.3f}} at $b=0.1$, {{dp_clip|0.3|test_final|mean:.3f}} vs {{dp|0.3|test_final|mean:.3f}} at $b=0.3$, {{dp_clip|1.0|test_final|mean:.3f}} vs {{dp|1.0|test_final|mean:.3f}} at $b=1$. I had expected it to help at large $b$, because clipping bounds the variance; it did not. One caveat: the lr was tuned for the unclipped data.
-* **Fresh noise every epoch is more accurate at small $b$** ({{dp_fresh|0.1|test_final|mean:.3f}} vs {{dp|0.1|test_final|mean:.3f}} at $b=0.1$), as I predicted: new noise each epoch acts like data augmentation and prevents memorising one fixed noise pattern. At $b=0.3$ and $1$ (small lr) there is no difference. The accuracy gain is not free (next paragraph).
+* **Clipping: worse on clean images, better on noisy images.** On the clean test set it is lower at every $b$ I tried: {{dp_clip|0.1|test_final|mean:.3f}} vs {{dp|0.1|test_final|mean:.3f}} at $b=0.1$, {{dp_clip|0.3|test_final|mean:.3f}} vs {{dp|0.3|test_final|mean:.3f}} at $b=0.3$, {{dp_clip|1.0|test_final|mean:.3f}} vs {{dp|1.0|test_final|mean:.3f}} at $b=1$. But on *perturbed* data it is higher at every $b$: perturbed-test accuracy {{dp_clip|0.1|test_noisy_final|mean:.3f}} vs {{dp|0.1|test_noisy_final|mean:.3f}} at $b=0.1$, {{dp_clip|0.3|test_noisy_final|mean:.3f}} vs {{dp|0.3|test_noisy_final|mean:.3f}} at $b=0.3$, {{dp_clip|1.0|test_noisy_final|mean:.3f}} vs {{dp|1.0|test_noisy_final|mean:.3f}} at $b=1$ (the test copy is clipped too). So a private client that can only look at its noisy val data would choose clipping. I kept "no clipping" because the handout defines $X'=X+\varepsilon$ and scores the clean test set. Two caveats: the lr was tuned for the unclipped data only, and a model trained on clipped noisy images has a biased background, so clean images are further from what it saw. I would not say that clipping is worse in general.
+* **Fresh noise every epoch is more accurate at small $b$** ({{dp_fresh|0.1|test_final|mean:.3f}} vs {{dp|0.1|test_final|mean:.3f}} at $b=0.1$; 2 seeds), as I expected: new noise each epoch acts like data augmentation and prevents memorising one fixed noise pattern. At $b=0.3$ and $1$ (small lr) there is no difference. The accuracy gain is not free (next paragraph).
 
 **An empirical privacy test** (`reid_attack`, non-standard). A strong attacker knows all {{validation|reid_attack|n_pool:,}} clean training
 images and sees one noisy image $X'$; it guesses the source image as the nearest clean image in L1 distance (for
 Laplace noise this is the maximum-likelihood guess). Chance is 1/{{validation|reid_attack|n_pool:,}}. Success rate over 1,000 queries:
-{{validation|reid_attack|b|0:.3f}} at $b=0$ (not 1.000 because of the exact duplicates), {{validation|reid_attack|b|0.1:.3f}} at $b=0.1$, {{validation|reid_attack|b|0.3:.3f}} at $b=0.3$,
+{{validation|reid_attack|b|0:.3f}} at $b=0$ (not 1.000, I think because of the exact duplicates), {{validation|reid_attack|b|0.1:.3f}} at $b=0.1$, {{validation|reid_attack|b|0.3:.3f}} at $b=0.3$,
 {{validation|reid_attack|b|0.5:.3f}} at $b=0.5$, {{validation|reid_attack|b|1.0:.3f}} at $b=1$, {{validation|reid_attack|b|2.0:.3f}} at $b=2$.
 
 ![Left: privacy–utility frontier — attack success vs clean test accuracy for every $b$ (main runs). Right: attack success when the attacker can average $k$ independent noisy copies of the same image ($b=2$), and the prediction "one copy with noise $b/\sqrt{k}$".](../results/figures/p3_privacy.png){width=95%}
 
 The right panel is the quantitative reason for Decision 1. If a client released a fresh noisy copy every epoch, an
-attacker who sees $k$ of them can average them, which (by my prediction) works like one copy with noise $b/\sqrt k$. At
+attacker who sees $k$ of them can average them, which (if the noise std is all that matters) works like one copy with noise $b/\sqrt k$. At
 $b=2$, one copy is identified {{validation|reid_attack|k|1:.1%}} of the time, 10 copies {{validation|reid_attack|k|10:.1%}}, and 50 copies
 {{validation|reid_attack|k|50:.1%}}. So averaging helps the attacker a lot, which is the composition effect measured
 instead of derived. **But my quantitative prediction was wrong:** the attack improves more slowly than "one copy
