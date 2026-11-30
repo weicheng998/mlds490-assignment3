@@ -66,6 +66,22 @@ def main():
         for b in sorted({k[0] for k in scc}):
             cand = {k[1]: scc[k][0] for k in scc if k[0] == b}
             ch["dp_lr_cleanval_oracle"][str(b)] = max(cand, key=cand.get)
+    ct = load("ctune_lr*")      # centralized: best-epoch val accuracy (it is early-stopped on val, test uses best.pt)
+    if ct:
+        sc = score_by(ct, lambda c: c["lr"], metric="best_val_acc")
+        ch["central_lr_scores"] = {str(k): v for k, v in sorted(sc.items())}
+        ch["central_lr"] = max(sc, key=lambda k: sc[k][0])
+    cl = load("cliplr_b*")      # clipped DP: same rule as dp_lr, on the perturbed (and clipped) val split
+    if cl:
+        for key, metric in [("clip_lr", "tail20_val_acc"), ("clip_lr_cleanval_oracle", "tail20_val_acc_clean")]:
+            sc = score_by(cl, lambda c: (c["b"], c["lr"]), metric=metric)
+            ch[key + "_scores"] = {f"b={k[0]},lr={k[1]}": v for k, v in sorted(sc.items())}
+            ch[key] = {str(b): max((k for k in sc if k[0] == b), key=lambda k: sc[k][0])[1] for b in sorted({k[0] for k in sc})}
+    b0 = load("b0lr_lr*")
+    if b0:
+        sc = score_by(b0, lambda c: c["lr"])
+        ch["b0_lr_scores"] = {str(k): v for k, v in sorted(sc.items())}
+        ch["b0_lr"] = max(sc, key=lambda k: sc[k][0])
     save_json(ch, path)
     print(json.dumps({k: v for k, v in ch.items() if not k.endswith("scores")}, indent=1))
 

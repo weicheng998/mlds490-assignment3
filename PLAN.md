@@ -62,3 +62,14 @@
 - C x E grid ran at lr 0.3 (lr sweep winner) and selected E = 1 (not E = 5 as I had guessed).
 - Added groups: `lr_e1` (lr check at E = 1), `dp_fixedlr`, `dp_oracle`, extended `dp_lr` grid.
 - `dup_leak` prediction (~100% on leaked images) was wrong: 0.800 vs 0.804. Reported as such.
+
+## 6. Late learning-rate tuning (written and committed 2026-11-30 BEFORE these runs)
+Note: I have already seen the untuned results and their test accuracy, so this is not blind. The rules below are fixed now.
+- Centralized: lr in {0.01, 0.03, 0.1, 0.3, 1}, 3 seeds, 200 epochs; pick by best-epoch val accuracy (mean of seeds); test with best.pt.
+- Clipped DP: lr in the same 7-value grid as `dp_lr`, every clip b, seed 0; pick by tail-20 PERTURBED (clipped) val accuracy; then
+  3 seeds. Also the clean-val oracle lr, 3 seeds, compared with the unclipped oracle. Test uses final.pt, as for the other DP runs.
+- b = 0 reference: same 7-value lr grid, seed 0, tail-20 val; then 3 seeds. Same rule as for every b > 0.
+- The chosen main configuration (lr 0.3) and all existing results stay as they are, whatever comes out.
+Predictions: (1) tuned centralized beats the untuned one on val by 0 to 1 point and ends slightly above FedAvg on test;
+(2) with its own lr, clipping still loses on clean test for b >= 0.3 but the gap gets smaller, and it still wins on perturbed test;
+(3) b = 0 picks lr 1.0 and gains less than 1 point on val, and on test there is no gain beyond the seed spread.

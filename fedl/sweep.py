@@ -21,6 +21,7 @@ CHOSEN = dict(C=_ch.get("C", 0.1), E=_ch.get("E", 5), B=32, lr=_ch.get("lr", 0.1
 DP_LR = {float(k): v for k, v in _ch.get("dp_lr", {}).items()}
 DP_LR_ORACLE = {float(k): v for k, v in _ch.get("dp_lr_cleanval_oracle", {}).items()}
 DP_LR_GRID = [0.003, 0.01, 0.03, 0.1, 0.3, 1.0, 2.0]   # 0.003, 0.01 added after 0.03 won at the grid edge
+CLIP_B = [0.05, 0.1, 0.3, 0.5, 1.0, 2.0]
 B_LIST = [0, 0.01, 0.03, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0]
 
 
@@ -80,6 +81,24 @@ def group(name):
         for s in [0, 1, 2]:
             out.append(dict(name=f"central_s{s}", C=1.0, E=1, B=c["B"], lr=c["lr"], rounds=200, seed=s,
                             partition="pooled", trace_rounds=0))
+    # ---- late lr tuning (2026-11-30, protocol committed in PLAN.md section 6 before running)
+    elif name == "late_lr":
+        for lr, s in itertools.product([0.01, 0.03, 0.1, 0.3, 1.0], [0, 1, 2]):     # centralized
+            out.append(dict(name=f"ctune_lr{lr}_s{s}", C=1.0, E=1, B=c["B"], lr=lr, rounds=200, seed=s,
+                            partition="pooled", trace_rounds=0))
+        for b, lr in itertools.product(CLIP_B, DP_LR_GRID):                           # clipped DP
+            out.append(dict(name=f"cliplr_b{b}_lr{lr}", C=c["C"], E=c["E"], B=c["B"], lr=lr, rounds=R, seed=0, b=b,
+                            clip=True, trace_rounds=0))
+        for lr in DP_LR_GRID:                                                         # b = 0 reference
+            out.append(dict(name=f"b0lr_lr{lr}_s0", C=c["C"], E=c["E"], B=c["B"], lr=lr, rounds=R, seed=0, trace_rounds=0))
+    elif name == "late_final":
+        for b, s in itertools.product(CLIP_B, [0, 1, 2]):
+            for pre, m in [("cliptuned", _ch["clip_lr"]), ("cliporacle", _ch["clip_lr_cleanval_oracle"])]:
+                out.append(dict(name=f"{pre}_b{b}_s{s}", C=c["C"], E=c["E"], B=c["B"], lr=m[str(b)], rounds=R, seed=s,
+                                b=b, clip=True, trace_rounds=0))
+        for s in [0, 1, 2]:
+            out.append(dict(name=f"b0tuned_s{s}", C=c["C"], E=c["E"], B=c["B"], lr=_ch["b0_lr"], rounds=R, seed=s,
+                            trace_rounds=0))
     elif name == "ray":
         out.append(dict(name="ray_C0.04_s0", C=0.04, E=c["E"], B=c["B"], lr=c["lr"], rounds=R, seed=0, executor="ray"))
     elif name == "ray_twin":
