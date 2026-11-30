@@ -1,6 +1,6 @@
 ---
-title: "MLDS 490 — Assignment 3"
-subtitle: "Federated Learning (FedAvg, Ray) and Differential Privacy (Laplace mechanism) on Federated EMNIST"
+title: "MLDS 490 Assignment 3"
+subtitle: "Federated Learning and Differential Privacy"
 author: "Weicheng · GitHub: weicheng998"
 date: "December 2026"
 geometry: margin=0.9in
@@ -10,8 +10,6 @@ numbersections: true
 colorlinks: true
 linkcolor: "blue!50!black"
 urlcolor: "blue!50!black"
-toc: true
-toc-depth: 2
 header-includes:
   - \usepackage{booktabs}
   - \usepackage{float}
@@ -59,19 +57,15 @@ Training, evaluation and validation **require CUDA** and stop with an error if n
 visible; `--allow-cpu` exists only for local smoke tests. Single run:
 `python -m fedl.train --name x --C 0.1 --E 1 --B 32 --lr 0.3 --rounds 1000 --seed 0 [--b 0.3 --executor ray]`.
 
-**Where the numbers come from.** `fedl/plot.py` makes the figures and collects the numbers into `results/summary.json`; `report/build.py` fills them into this text and refuses to build if one is missing. Nearly all result numbers come this way. A few descriptive ones (for example class percentages in Section 1.1, step timings, rounded differences) are typed by hand, and I checked them against the results. Test accuracy is computed by `fedl/evaluate.py`. The learning rates, $C$ and $E$ were chosen by `fedl/choose.py` from validation accuracy only ($B=32$ and 1000 rounds were fixed beforehand). In the final check I noticed that, when the experiments ran, the data loader also read `test_data.npy` and threw it away without using it. I fixed this: now only `evaluate.py` and `datastats.py` (which describes the data) open the file, and the train/val split is byte-identical before and after the fix.
+**Where the numbers come from.** The plotting script saves all results in `results/summary.json`, and the build script copies them into this text. A few small numbers (like class percentages and timings) I typed by hand and then checked. I picked lr, $C$ and $E$ using validation accuracy only; $B=32$ and 1000 rounds were fixed from the start.
 
-**How I approached validation.** Most of the grade is about showing the algorithm is correct and tuned, so for most tests I wrote an expected outcome in `PLAN.md` or in the test code before running it. Not all of them: some expectations were only in my head, and some were put into words after I saw the result. The table on the next page marks this. Where I
-could, I compared against something that does not share code with my FedAvg: an autograd + `torch.optim.SGD`
-reference, a closed form, a statistical test, or a re-run of the same seed through a different execution path.
-Several of my predictions were wrong or only partly right (they are marked in the table on the next page), and I
-kept all of them in the report, because I learned the most from them. I am new to
-federated learning and differential privacy, so I am confident about the measurements, but less about some of
-my explanations; I try to say which is which.
+**One mistake I should mention.** While checking everything at the end, I noticed my data loader had been reading `test_data.npy` during training too. It never used it for anything, but the handout is strict about this, so I fixed it. Now only `evaluate.py` and `datastats.py` (which describes the data) open that file. The train/val split is byte-identical before and after the fix.
 
-**Interpretations of the handout** (where I was not sure what was meant):
+**How I tested things.** For most tests I wrote down what I expected (in `PLAN.md` or in the test code) before running them. I didn't do this every time, and the table below shows where I didn't. When I could, I compared against something that doesn't share code with my FedAvg, like a PyTorch optimizer, a formula, a statistical test, or the same run done a different way. Quite a few of my guesses were wrong. I left them in, because I learned the most from them. I'm new to both topics, so please trust my measurements more than my explanations.
+
+**How I read the handout** (where I wasn't sure):
 
 * "2-layer fully connected network with 128 hidden units" = 784 $\rightarrow$ 128 $\rightarrow$ 62 with ReLU (two weight layers, one hidden layer). 108,478 parameters.
-* "Test data should not be used in any part of the training" — I also do not use it for model selection.
-* "Create instances only for the selected clients within each round" — a new actor per selected client every round, killed after the round.
-* "Aggregated" training/validation loss and accuracy = the **global** model evaluated on the union of all 100 clients' train (or val) splits. This equals each client reporting (sum of losses, #correct, n) and the server adding them up.
+* "Test data should not be used in any part of the training": I also don't use it to pick a model.
+* "Create instances only for the selected clients within each round": I make a new actor for each selected client every round and kill it afterwards.
+* "Aggregated" training/validation loss and accuracy = the **global** model evaluated on the union of all 100 clients' train (or val) splits. This is the same as every client reporting its loss sum and number correct, and the server adding them up.

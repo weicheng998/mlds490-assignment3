@@ -1,14 +1,14 @@
 
-# Part 1.2 — Parallel clients with Ray
+# Part 1.2: Running clients in parallel with Ray
 
-## Design (`fedl/ray_runner.py`)
+## How it works
 
-* **One actor per selected client per round.** `ClientActor` is a Ray Core actor (`@ray.remote` class). At the start of a round the server creates one actor for each of the 4 sampled clients, calls `train.remote(...)` on all 4, waits with `ray.get`, and then kills the 4 actors with `ray.kill`. So at most 4 actors exist at any time, as the handout asks.
-* **Resources.** Each actor is created with `num_cpus=1, num_gpus=0.25`. The process sees one GPU (`CUDA_VISIBLE_DEVICES`), and Ray is started with 1 GPU and 4 CPUs, so the 4 actors share the card and run at the same time. Each client therefore uses at most 1 CPU and at most 1 GPU (a quarter of one).
-* **No data sharing.** At start-up each client's train split is put into Ray's object store once (`ray.put`). An actor receives only the two object references of *its own* client (images, labels). The global weights are put into the object store once per round and shared by the 4 actors.
-* **The actor does the local training** with exactly the same `local_update` function as the sequential code, with the client's seed from (run seed, round, client id). It returns the new weights, $n_k$, timings, its process id and its GPU id.
-* **Aggregation stays on the server** and sorts the results by client id, so the result does not depend on which actor finishes first.
-* **Hyperparameters:** 4 clients per round ($C=0.04$), and otherwise the chosen configuration from Part 1.1 ($E=1$, $B=32$, lr 0.3), 1000 rounds, seed 0.
+* **One actor per picked client.** At the start of a round the server makes a `ClientActor` for each of the 4 clients, calls `train.remote(...)` on all 4, waits with `ray.get`, and kills them with `ray.kill`. So there are never more than 4, as the handout asks.
+* **Resources.** Each actor gets `num_cpus=1, num_gpus=0.25`. Ray starts with 1 GPU and 4 CPUs, so the 4 actors share one card at the same time. That's within the limit of 1 CPU and 1 GPU per client.
+* **No data sharing.** Every client's training data goes into Ray's object store once. An actor only gets the references to *its own* client's images and labels. The global weights go in once per round.
+* **The actor does the training**, with the same `local_update` function as the sequential version and a seed from (run seed, round, client id). It sends back the new weights, $n_k$ and some timings.
+* **The server averages**, after sorting by client id, so it doesn't matter who finishes first.
+* **Settings:** 4 clients per round ($C=0.04$), everything else as in Part 1.1 ($E=1$, $B=32$, lr 0.3), 1000 rounds, seed 0.
 
 ## Results
 
@@ -22,44 +22,25 @@
 | same configuration, sequential, seeds 0–2: test accuracy (`best.pt`) | {{ray|seq_test|mean:.4f}} ± {{ray|seq_test|std:.4f}} |
 | wall-clock time, 1000 rounds | Ray {{ray|seconds:.0f}} s · sequential {{ray|seq_seconds:.0f}} s |
 
-**The test accuracy with Ray is {{ray|test_best:.1%}}.** With 4 instead of 10 clients per round, the test accuracy
-after 1000 rounds is about the same as in Part 1.1 ({{final|test_acc_best|mean:.4f}} ± {{final|test_acc_best|std:.4f}} over 5 seeds); the sequential
-seeds 0–2 of this configuration give {{ray|seq_test|mean:.4f}} ± {{ray|seq_test|std:.4f}}. The validation accuracy is a bit lower ({{ray|best_val:.4f}} vs {{final|best_val|mean:.4f}}),
-which matches the grid result that more clients per round help, but only a little at this budget.
+**The test accuracy with Ray is {{ray|test_best:.1%}}.** That's about the same as in Part 1.1 ({{final|test_acc_best|mean:.4f}} ± {{final|test_acc_best|std:.4f}} over 5 seeds), even with 4 clients per round instead of 10. Three sequential seeds of this setup give {{ray|seq_test|mean:.4f}} ± {{ray|seq_test|std:.4f}}. The best val accuracy is a bit lower ({{ray|best_val:.4f}} vs {{final|best_val|mean:.4f}}), which fits with what I saw in the grid: more clients help, but only a little.
 
-## Validation of the Ray implementation
+## How I checked the Ray version (validation tests)
 
-**Same seed, same result, bit for bit.** Because every client's random numbers come from (seed, round, client id),
-and results are sorted before averaging, a Ray run must give *exactly* the same model as the sequential run, not
-just a similar one. I predicted a difference of exactly 0.
+**Is it the same as without Ray?** The random seeds depend only on (seed, round, client id) and the results are sorted, so Ray should give *exactly* the same model as the sequential code. I predicted a difference of exactly 0.
 
 * `ray_equiv` (15 rounds, seed 7): largest weight difference **{{validation|ray_equiv|max_abs_weight_diff}}**, largest val-accuracy difference {{validation|ray_equiv|max_val_acc_diff}}.
 * `ray_full_equiv` (the 1000-round run above vs the sequential twin, same machine and GPU model): final-weight difference **{{validation|ray_full_equiv|final_max_abs_diff}}**; of the {{validation|ray_full_equiv|rounds_compared}} logged rounds, {{validation|ray_full_equiv|rows_with_any_difference}} differ in any logged value (losses, accuracies, chosen clients). In the figure, the sequential line lies exactly on the Ray line.
-* `order_sensitivity` shows why the sort is needed: aggregating the same 10 client results in reverse order *without* sorting changes the weights by {{validation|order_sensitivity|diff_unsorted_reverse:.1e}} (float32 addition is not associative). After 1000 rounds such tiny differences could grow into visibly different curves, and runs would not be reproducible. With sorting the difference is {{validation|order_sensitivity|diff_sorted}}.
+* `order_sensitivity` shows why the sort is needed: aggregating the same 10 client results in reverse order *without* sorting changes the weights by {{validation|order_sensitivity|diff_unsorted_reverse:.1e}} (float32 addition depends on the order). Over 1000 rounds that could grow into different curves. With sorting the difference is {{validation|order_sensitivity|diff_sorted}}.
 
-I see the "difference exactly 0" result as stronger evidence than "close curves": it means the actor really runs
-the same computation on the same data, with the right client, seed and global weights.
+For me, "exactly 0" says more than "the curves look close". It means each actor really trained on the right data with the right seed and weights.
 
-**Actors exist only for the selected clients.** During every round I count the `ClientActor` entries in Ray's
-actor table that are ALIVE: it was always {{ray|alive_during|0}} during the round and {{ray|alive_before|0}} at the start of the next
-round (all {{ray|rounds_logged}} rounds). Over the run, {{ray|distinct_pids}} different worker processes were used,
-i.e. a new process for each of the 4 × {{ray|rounds_logged}} actor instances, so actors are not reused between rounds.
+**Are there really only 4 actors?** I counted the `ClientActor`s that Ray lists as ALIVE. It was always {{ray|alive_during|0}} during a round and {{ray|alive_before|0}} at the start of the next one (all {{ray|rounds_logged}} rounds). In total {{ray|distinct_pids}} different processes were used, so each of the 4 × {{ray|rounds_logged}} actors got a new one and none were reused.
 
 ![**Ray actor timeline** of the first rounds (non-standard plot). Each bar is one actor: grey = start-up (new process, CUDA, receiving the client data), blue = local training, orange line = end of the round.](../results/figures/p2_ray_timeline.png){width=98%}
 
-**What parallelism costs here (a result I did not expect to be so strong).** A Ray round took
-{{ray|round_seconds|mean:.1f}} ± {{ray|round_seconds|std:.1f}} s, but the local training inside it only {{ray|train_seconds|mean:.2f}} s per actor. The other
-{{ray|startup_seconds|mean:.1f}} s per round are actor start-up: Ray starts a new Python process, it imports PyTorch, initialises CUDA and receives
-the data. The 4 actors start in parallel, but because they finish starting at slightly different times and the training
-itself is so short, the 4 training intervals overlap only partly (on average {{ray|train_overlap_frac|mean:.0%}} of a training interval is shared by all four;
-see the timeline). The whole Ray run took {{ray|seconds:.0f}} s vs {{ray|seq_seconds:.0f}} s sequentially. For a model this small, creating actors
-every round costs far more than it saves. The parallel version would only pay off if local training were much
-longer than ~10 s (big models, many epochs) or if actors could be kept alive between rounds (which the handout
-does not allow here, I think to keep memory low). On deepdish I also had to copy the conda environment to local
-disk: from the NFS home directory, importing PyTorch in each new actor took ~13 s, and the first Ray test needed
-minutes per round.
+**Is it faster? Not at all, and I didn't expect it to be this bad.** A Ray round took {{ray|round_seconds|mean:.1f}} ± {{ray|round_seconds|std:.1f}} s, but each actor only trained for {{ray|train_seconds|mean:.2f}} s. The other {{ray|startup_seconds|mean:.1f}} s is start-up: a new Python process that imports PyTorch, starts CUDA and gets the data. The 4 actors start together, but finish starting at slightly different times, so only {{ray|train_overlap_frac|mean:.0%}} of the training time is shared by all four (see the timeline). In total Ray took {{ray|seconds:.0f}} s and the sequential run {{ray|seq_seconds:.0f}} s. For such a small model, making new actors every round costs far more than it saves. It would only pay off if training took much longer than ~10 s, or if actors could stay alive between rounds, which the handout doesn't allow. I also had to copy my conda environment to a local disk, because importing PyTorch from the shared home directory took ~13 s per actor.
 
-## Edge cases specific to Ray
+## Edge cases with Ray
 
 | Edge case | Handling |
 |---|---|

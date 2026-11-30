@@ -1,7 +1,7 @@
 
-# Overview of results and validation tests {-}
+# The short version {-}
 
-**Main results.**
+**Results.**
 
 | | result |
 |---|---|
@@ -10,7 +10,7 @@
 | Part 2, Laplace noise $b=0.1$ (my choice) | test accuracy **{{dp|0.1|test_final|mean:.4f}} ± {{dp|0.1|test_final|std:.4f}}** (3 seeds) |
 | bounds | majority class {{baselines|majority|val_acc:.3f}} · local-only {{baselines|local_only|own_val|mean:.3f}} · centralized, tuned lr {{late|central_chosen|best_val|mean:.3f}} (val) |
 
-**Validation tests.** "Prediction" is what I wrote in `PLAN.md` or the test code before the run. A dagger (†) marks expectations that I did not write down beforehand, so they are weaker evidence. Details and discussion are in the sections given.
+**Tests.** "Prediction" is what I wrote down before the run. A † means I only had it in my head, so it counts for less. The section numbers say where the details are.
 
 | test (section) | prediction | measured | verdict |
 |---|---|---|---|
