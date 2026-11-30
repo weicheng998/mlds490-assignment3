@@ -1,0 +1,24 @@
+{
+ "name": "ctune_lr0.01_s2",
+ "best_round": 192,
+ "best_val_acc": 0.8104914933837429,
+ "final": {
+  "round": 200,
+  "train_loss": 0.4448908445092837,
+  "train_acc": 0.8767031582263527,
+  "val_loss": 0.7168511797514965,
+  "val_acc": 0.8098613736609956,
+  "weight_sum": 1.0,
+  "m": 1,
+  "local_loss_first": 0.450738778722336,
+  "local_loss_last": 0.450738778722336,
+  "t_round": 0.738452672958374,
+  "t_train": 0.7291769981384277,
+  "clients": "0"
+ },
+ "tail20_val_acc": 0.8085223692501577,
+ "tail20_train_acc": 0.8734779869260455,
+ "seconds": 138.5753469467163,
+ "m": 1,
+ "diverged_round": null
+}

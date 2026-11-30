@@ -1,0 +1,28 @@
+{
+ "name": "cliplr_b0.1_lr0.3",
+ "best_round": 629,
+ "best_val_acc": 0.7463768115942029,
+ "final": {
+  "round": 1000,
+  "train_loss": 0.20960342132022758,
+  "train_acc": 0.9529810191383792,
+  "val_loss": 1.0457625987023471,
+  "val_acc": 0.7358223062381852,
+  "train_acc_clean": 0.8181066393636292,
+  "val_loss_clean": 0.9446460745510397,
+  "val_acc_clean": 0.7679584120982986,
+  "weight_sum": 1.0,
+  "m": 10,
+  "local_loss_first": 0.17018596303598552,
+  "local_loss_last": 0.17018596303598552,
+  "t_round": 0.06625533103942871,
+  "t_train": 0.055338144302368164,
+  "clients": "10 15 43 49 58 66 67 79 90 97"
+ },
+ "tail20_val_acc": 0.7371691871455577,
+ "tail20_train_acc": 0.9511360951405845,
+ "seconds": 65.30299520492554,
+ "m": 10,
+ "diverged_round": null,
+ "tail20_val_acc_clean": 0.7701638311279143
+}
